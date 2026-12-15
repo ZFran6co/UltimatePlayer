@@ -110,6 +110,7 @@ public sealed partial class PlayerViewModel
             PhotoSource = image.Bitmap;
             ApplyViewport();
             _perf.FirstFrame();
+            ContentShown?.Invoke(this, EventArgs.Empty);
         }
         catch (OperationCanceledException)
         {

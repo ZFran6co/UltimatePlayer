@@ -20,6 +20,8 @@ public partial class MainWindow : Window
     private readonly PlayerViewModel _vm;
     private readonly SettingsService _settings;
     private PlayerOverlay? _overlay;
+    private DispatcherTimer? _overlayFallback;
+    private bool _overlayScheduled;
     private bool _fullscreen;
     private WindowState _stateBeforeFullscreen = WindowState.Normal;
     private bool _closing;
@@ -70,8 +72,32 @@ public partial class MainWindow : Window
         _vm.SetViewportSize(Root.ActualWidth, Root.ActualHeight);
         Activate();
 
-        // Les contrôles sont créés juste après : la vidéo démarre sans attendre leur construction.
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, CreateOverlay);
+        // Les contrôles (fenêtre lourde à construire) attendent la première image, pour ne pas la retarder.
+        // Sans fichier à ouvrir, ils sont construits tout de suite ; une minuterie couvre les ouvertures lentes.
+        if (_vm.Mode == DisplayMode.Empty || _vm.HasError)
+        {
+            ScheduleOverlay();
+            return;
+        }
+
+        _vm.ContentShown += OnContentShown;
+        _overlayFallback = new DispatcherTimer(TimeSpan.FromSeconds(1.5), DispatcherPriority.Background, (_, _) => ScheduleOverlay(), Dispatcher);
+    }
+
+    private void OnContentShown(object? sender, EventArgs e) => ScheduleOverlay();
+
+    private void ScheduleOverlay()
+    {
+        _vm.ContentShown -= OnContentShown;
+        _overlayFallback?.Stop();
+        _overlayFallback = null;
+        if (_overlayScheduled)
+        {
+            return;
+        }
+
+        _overlayScheduled = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, CreateOverlay);
     }
 
     private void CreateOverlay()
@@ -213,6 +239,8 @@ public partial class MainWindow : Window
             _settings.Update(s => s.Window = new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, maximized));
         }
 
+        _overlayFallback?.Stop();
+        _vm.ContentShown -= OnContentShown;
         _overlay?.CloseForShutdown();
     }
 
