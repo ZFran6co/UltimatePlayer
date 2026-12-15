@@ -26,6 +26,7 @@ Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personn
 - **Maintien du clic** : maintenir le clic gauche sur la vidéo sans bouger passe en 2x. Le relâchement rétablit la vitesse précédente. Un clic court met en pause ou relance, un double-clic bascule le plein écran.
 - **Glissement** : maintenir le clic gauche et glisser franchement vers la droite ouvre le fichier suivant, vers la gauche le précédent (une fois par geste). Un glissement qui commence avant le 2x ne déclenche ni pause ni 2x.
 - **Vitesse** : de 0,25x à 4x (roue dentée, Vitesse), touches 0 / 1 / 2 / 3. Le son garde sa hauteur. La lecture est recalée à chaque changement pour éviter le décalage du son (voir [docs/DECODAGE.md](docs/DECODAGE.md)). La vitesse choisie vaut pour la session et revient à 1x au lancement suivant.
+- **Zoom de la vidéo** : placer le curseur sur le détail voulu, **maintenir le clic droit et tourner la molette** vers le haut ; l'image s'agrandit autour du curseur, et le point visé reste sous la souris. Molette vers le bas pour revenir, jamais sous 100 %. Paliers : 100, 125, 150, 175, 200, 250, 300, 400, 500, 600 et 800 %, avec un petit indicateur temporaire. Pour se déplacer dans l'image zoomée : maintenir le bouton central (ou le clic gauche) et glisser ; on ne sort jamais des bords de l'image. La touche Z (ou Échap, quand il n'y a rien d'autre à fermer) revient à 100 %, et chaque nouveau fichier s'ouvre à 100 %. Le zoom est appliqué par la sortie vidéo de LibVLC : le fichier et le décodage ne sont pas touchés.
 - **Photos** : ajustées à la fenêtre, zoom à la molette (centré sur le curseur) de 10 % à 800 %, double-clic pour basculer entre l'ajustement et 100 %, glisser pour se déplacer, rotation visuelle (le fichier n'est jamais modifié).
 - **Cut** : roue dentée, **Découper (Cut)** ; la croix du panneau le referme sans arrêter la vidéo. Choisir le début et la fin (poignées, touches I et O, ou champs `h:mm:ss.mmm`), le mode **Rapide** (copie sans perte, début aligné sur l'image clé précédente) ou **Précis** (réencodage H.264, à l'image près), puis **Exporter le clip**. Le clip est écrit à côté de l'original (`nom_cut.mp4`, puis `nom_cut_2.mp4`, etc.). Aucun fichier n'est jamais écrasé.
 - **Suppression de l'original** : uniquement proposée après un Cut réussi et vérifié, avec « Non, conserver les deux fichiers » comme choix par défaut. La suppression est définitive (sans passer par la Corbeille). Aucune autre action de l'application ne supprime de fichier.
@@ -39,12 +40,13 @@ Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personn
 | Maj + → / ← | +10 s / −10 s |
 | ↑ / ↓ | Volume +5 % / −5 % |
 | F | Plein écran |
-| Échap | Quitte le plein écran ; sinon ferme le menu, les réglages ou le Cut |
+| Échap | Quitte le plein écran ; sinon ferme le menu, les réglages ou le Cut ; sinon remet le zoom de la vidéo à 100 % |
 | M | Couper / rétablir le son |
 | 0 / 1 / 2 / 3 | Vitesse 1x / 1,5x / 2x / 3x (avec ou sans Maj, pour les claviers AZERTY) |
 | R | Boucle du clip ; rotation horaire en mode photo |
 | + / − | Zoom avant / arrière (photos) |
 | I / O | Début / fin du Cut à la position actuelle (mode Cut) |
+| Z | Zoom de la vidéo à 100 % ; photo ajustée à la fenêtre |
 
 Les raccourcis sont désactivés pendant la saisie dans un champ (temps du Cut). Aucune touche ne supprime de fichier.
 
@@ -55,8 +57,11 @@ Les raccourcis sont désactivés pendant la saisie dans un champ (temps du Cut).
 | Clic | Lecture / pause |
 | Double-clic | Plein écran |
 | Maintien sans bouger | 2x tant que le bouton est enfoncé |
-| Maintien et glissement vers la droite / la gauche | Fichier suivant / précédent |
+| Maintien et glissement vers la droite / la gauche | Fichier suivant / précédent (vidéo à 100 %) |
+| Maintien et glissement, vidéo zoomée | Déplace l'image zoomée |
 | Clic droit | Masque tout le HUD jusqu'au prochain mouvement |
+| Clic droit maintenu + molette | Zoom de la vidéo autour du curseur (100 % à 800 %) |
+| Bouton central maintenu + glissement | Déplace l'image zoomée (vidéo ou photo) |
 | Molette | Zoom (photos) |
 
 ### Formats

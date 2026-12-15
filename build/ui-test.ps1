@@ -190,28 +190,40 @@ function Drag([int] $dx) {
 }
 
 function Get-RegionHash {
-    $width = 240; $height = 120
+    # Large zone centrale (sans les barres du haut et du bas ni les flèches) : même zoomée, l'image animée y change.
+    $width = 720; $height = 240
     $bitmap = New-Object System.Drawing.Bitmap $width, $height
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     try {
-        # Zone à gauche du centre : ni curseur ni flèches.
-        $graphics.CopyFromScreen(($script:cx - 320), ($script:cy - 60), 0, 0, $bitmap.Size)
+        $graphics.CopyFromScreen(($script:cx - 360), ($script:cy - 120), 0, 0, $bitmap.Size)
         $sum = 0
         for ($y = 0; $y -lt $height; $y += 6) { for ($x = 0; $x -lt $width; $x += 6) { $c = $bitmap.GetPixel($x, $y); $sum = ($sum * 31 + $c.R + 3 * $c.G + 7 * $c.B) % 2147483647 } }
         return $sum
     }
     finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
+function Get-ElapsedText {
+    $element = Find-Element 'ElapsedTime'
+    if ($null -eq $element) { return $null }
+    return $element.Current.Name
+}
 function Test-Playing {
-    # Trois essais sur environ 2 s : le runner (sans GPU) peut figer l'image un instant pendant un fondu.
+    # Lecture qui continue : l'image change ET le temps écoulé avance (lu dans la barre de lecture, même masquée),
+    # sur 3 s au plus. Aucun mouvement de souris ici : l'état du HUD n'est pas modifié.
+    $startTime = Get-ElapsedText
     $previous = Get-RegionHash
-    for ($i = 0; $i -lt 3; $i++) {
+    $imageChanged = $false
+    for ($i = 0; $i -lt 4 -and -not $imageChanged; $i++) {
         Start-Sleep -Milliseconds 700
         $current = Get-RegionHash
-        if ($current -ne $previous) { return $true }
+        if ($current -ne $previous) { $imageChanged = $true }
         $previous = $current
     }
-    return $false
+    Start-Sleep -Milliseconds 300
+    $endTime = Get-ElapsedText
+    $timeAdvanced = ($null -ne $startTime) -and ($null -ne $endTime) -and ($startTime -ne $endTime)
+    if (-not ($imageChanged -and $timeAdvanced)) { Write-Host "     (image modifiée : $imageChanged ; temps : « $startTime » → « $endTime »)" }
+    return $imageChanged -and $timeAdvanced
 }
 
 function Save-Shot([string] $name) {

@@ -17,6 +17,7 @@ Corrections et améliorations demandées après les essais de la v0.1.0 (lot 1 d
 - Glissement : maintenir le clic gauche et glisser vers la droite pour le clip suivant, vers la gauche pour le précédent. Un maintien sans bouger reste le 2x.
 - Clic droit sur la vidéo : tout le HUD disparaît, la lecture continue ; un vrai mouvement de souris le fait revenir. Les contrôles ne clignotent plus quand la souris est presque immobile.
 - Réglages, **Lecteur par défaut** : le bouton « Définir Ultimate Player comme lecteur par défaut » prépare les associations, ouvre la page officielle de Windows et affiche ce que Windows a réellement retenu. HEIC et AVIF ne sont associés que si leur codec Windows est présent.
+- **Zoom de la vidéo à la souris** : clic droit maintenu + molette, centré sur le curseur (le point visé reste sous la souris), de 100 % à 800 %, avec un passage animé et un indicateur temporaire. Pour se déplacer dans l'image zoomée : bouton central ou glisser. Touche Z pour revenir à 100 % ; chaque fichier s'ouvre à 100 %. Le zoom est appliqué par la sortie vidéo de LibVLC (recadrage), sans relancer le décodage. Un clic droit simple masque toujours le HUD.
 - Nouveaux conteneurs vidéo : `.mts`, `.m2ts`, `.3gp`, `.vob`, `.ogv`, `.asf`. Ils se lisent, mais ne se découpent pas.
 - Nom affiché « Ultimate Player » (interface, installateur, Windows). Les identifiants techniques, les réglages et l'emplacement d'installation ne changent pas.
 

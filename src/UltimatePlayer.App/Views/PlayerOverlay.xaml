@@ -306,7 +306,7 @@
               </Button>
               <Slider Style="{StaticResource FlatSlider}" Width="96" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" VerticalAlignment="Center"
                       SmallChange="5" LargeChange="10" ToolTip="Volume (↑ / ↓)" />
-              <TextBlock Style="{StaticResource ControlBarText}" Margin="14,0,0,0">
+              <TextBlock Style="{StaticResource ControlBarText}" Margin="14,0,0,0" AutomationProperties.AutomationId="ElapsedTime">
                 <Run Text="{Binding ElapsedText, Mode=OneWay}" />
                 <Run Text=" / " Foreground="{StaticResource Brush.OnVideoSecondary}" />
                 <Run Text="{Binding DurationText, Mode=OneWay}" Foreground="{StaticResource Brush.OnVideoSecondary}" />

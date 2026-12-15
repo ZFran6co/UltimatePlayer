@@ -47,6 +47,16 @@ Ces tests reprennent ceux de la [demande de la version 0.2](DEMANDE_0.2.md). La 
 - [ ] HEIC et AVIF : proposés seulement si les extensions d'images de Windows sont installées.
 - [ ] L'application ne dit jamais « par défaut » pour une extension que Windows n'a pas confirmée.
 
+**Test 7 — Zoom de la vidéo** (clic droit maintenu + molette)
+- [ ] Curseur au centre, clic droit maintenu, molette vers le haut : l'image s'agrandit par paliers, avec l'indicateur « Zoom 125 % », « Zoom 150 % »… qui disparaît tout seul.
+- [ ] Curseur sur un visage à gauche, puis sur un détail en bas à droite : le point visé reste sous le curseur pendant le zoom.
+- [ ] Molette vers le bas : retour progressif à 100 % ; un cran de plus à 100 % ne fait rien (l'indicateur reste à « Zoom 100 % »).
+- [ ] À 200 % : bouton central maintenu et glissement, puis clic gauche maintenu et glissement : l'image suit la souris et s'arrête aux bords, sans zone vide ; le glissement ne change pas de clip.
+- [ ] Clic droit simple : le HUD se masque comme avant. Clic droit maintenu avec molette : le HUD ne bouge pas ; pas de menu ; pas de pause ; vitesse inchangée.
+- [ ] Zoomer, puis passer au clip suivant (flèche, glissement à 100 %, clavier) : le nouveau clip est à 100 %. La touche Z revient aussi à 100 %.
+- [ ] En plein écran : même comportement. Pendant le zoom, la lecture reste fluide et le son synchronisé.
+- [ ] Qualité : à 300 % et plus, l'image reste propre (lissage), sans saccade pendant l'agrandissement.
+
 ## Préparation
 
 - [ ] Un dossier de **100 clips** courts. Exemple avec le FFmpeg livré (PowerShell, dans un dossier vide) :
