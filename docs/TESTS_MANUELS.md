@@ -4,6 +4,49 @@
 
 Pour les mesures de temps : activer **Réglages, Diagnostic, Journal de performance**. Chaque ouverture écrit alors une ligne `Perf ouverture → première image : … ms` dans le journal.
 
+## Version 0.2 (corrections et améliorations)
+
+Ces tests reprennent ceux de la [demande de la version 0.2](DEMANDE_0.2.md). La CI Windows en exécute automatiquement une partie (`build/ui-test.ps1`, voir [STATUT.md](STATUT.md)) : ici, il s'agit de les refaire à la main, avec le ressenti, le son et un vrai bureau Windows.
+
+**Test 1 — Panneau Cut**
+- [ ] Ouvrir une vidéo : le panneau Cut est fermé.
+- [ ] Roue dentée, **Découper (Cut)** : le panneau s'ouvre au-dessus de la barre de lecture.
+- [ ] Clic sur la croix : le panneau disparaît complètement ; la vidéo reste visible et continue de jouer.
+- [ ] Le rouvrir, définir une sélection, le refermer : aucun export, aucune suppression.
+
+**Test 2 — Flèches latérales**
+- [ ] Une grande flèche blanche à gauche et à droite, au milieu de la hauteur, sur un fond à peine visible.
+- [ ] Survol : la flèche survolée passe au bleu, en fondu ; l'autre reste blanche.
+- [ ] Flèche droite : clip suivant ; flèche gauche : clip précédent. En début ou en fin de liste, la flèche concernée n'apparaît pas.
+- [ ] Les flèches disparaissent avec le reste des contrôles.
+
+**Test 3 — Glissement**
+- [ ] Maintenir le clic gauche sur la vidéo et glisser franchement vers la droite : clip suivant, une seule fois par geste. Vers la gauche : clip précédent.
+- [ ] Un simple clic met en pause ou relance, sans changer de clip ; un petit tremblement pendant le clic non plus.
+- [ ] Un maintien sans bouger passe en 2x ; le relâchement revient à la vitesse d'avant.
+- [ ] Glisser en partant d'un bouton, de la barre de progression, d'un menu ou du panneau Cut ne change pas de clip.
+- [ ] Sur une photo ajustée à la fenêtre, le glissement change aussi de photo ; sur une photo zoomée, il déplace l'image.
+
+**Test 4 — Vitesse** (casque ou haut-parleurs)
+- [ ] 1x → 2x → 1x → 0,5x → 1x → 1,5x → 3x → 1x (menu, touches 0 à 3, maintien du clic) : le son garde sa hauteur, reste synchronisé avec l'image et ne se déforme plus après le changement.
+- [ ] Noter s'il reste un à-coup, et sa nature : image figée un court instant (contrepartie du recalage), ou son déformé (ancien défaut).
+- [ ] Changer plusieurs fois de vitesse très vite : la lecture reste stable.
+- [ ] Si l'image figée gêne plus que l'ancien défaut : refaire le test avec `"speedChangeResync": false` (voir [DECODAGE.md](DECODAGE.md)) et indiquer lequel est préférable.
+
+**Test 5 — HUD**
+- [ ] Clic droit sur la vidéo : tous les contrôles, les flèches et le badge de vitesse disparaissent ; pas de menu ; la lecture continue.
+- [ ] Bouger légèrement la souris (un ou deux pixels) : rien ne revient. La bouger franchement : tout revient.
+- [ ] Même chose en plein écran (le curseur disparaît aussi).
+- [ ] Souris immobile sur la vidéo : pas de clignotement des contrôles.
+
+**Test 6 — Lecteur par défaut**
+- [ ] Réglages : la section **Lecteur par défaut** est en haut, avec l'état lu dans Windows.
+- [ ] Cliquer sur **Définir Ultimate Player comme lecteur par défaut** : un message indique que les associations sont préparées et que Windows doit confirmer ; la page des applications par défaut s'ouvre (directement sur Ultimate Player sous Windows 11).
+- [ ] Dans Windows, choisir Ultimate Player (bouton « Définir par défaut » s'il existe, sinon type par type). Revenir dans Ultimate Player : l'état se met à jour et liste les extensions qui ne sont pas encore par défaut.
+- [ ] Double-clic dans l'Explorateur sur un `.mp4`, un `.mkv`, un `.avi`, un `.mov` et un `.webm`, dont un dans `Vidéos d'été 2026` : ils s'ouvrent dans Ultimate Player.
+- [ ] HEIC et AVIF : proposés seulement si les extensions d'images de Windows sont installées.
+- [ ] L'application ne dit jamais « par défaut » pour une extension que Windows n'a pas confirmée.
+
 ## Préparation
 
 - [ ] Un dossier de **100 clips** courts. Exemple avec le FFmpeg livré (PowerShell, dans un dossier vide) :
@@ -20,7 +63,7 @@ Pour les mesures de temps : activer **Réglages, Diagnostic, Journal de performa
 ## Explorateur et intégration Windows
 
 - [ ] Installation sans droits administrateur ; raccourci dans le menu Démarrer ; avertissement SmartScreen contourné par « Informations complémentaires » puis « Exécuter quand même ».
-- [ ] Réglages, **Associations de fichiers…** ouvre les Applications par défaut ; UltimatePlayer y figure ; le choisir pour `.mp4`.
+- [ ] Réglages, **Définir Ultimate Player comme lecteur par défaut** (voir « Version 0.2 », test 6).
 - [ ] Application fermée : double-clic sur `clip_50.mp4` → la lecture démarre sans écran d'accueil (chrono : ≤ 1,0 s visé).
 - [ ] L'en-tête affiche `clip_50.mp4` et `50 / 100`. Flèche droite → `clip_51.mp4` ; flèche gauche → `clip_50.mp4` (chrono : ≤ 300 ms visé).
 - [ ] Application déjà ouverte : double-clic sur un autre fichier → il s'ouvre dans la même fenêtre, qui passe au premier plan (chrono : ≤ 300 ms visé). Une seule fenêtre UltimatePlayer.

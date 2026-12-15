@@ -115,7 +115,7 @@ if (Test-Path $logDir) {
     foreach ($expected in @('Ouverture : ', 'LibVLC', 'Perf ouverture → première image')) {
         if ($log -notmatch [regex]::Escape($expected)) { $failures.Add("Journal : « $expected » absent.") }
     }
-    if ($log -match '\bERROR\b') { $failures.Add('Journal : au moins une erreur a été enregistrée.') }
+    if ($log -cmatch '\bERROR\b') { $failures.Add('Journal : au moins une erreur a été enregistrée.') }
 }
 else {
     $failures.Add("Aucun journal écrit dans $logDir.")

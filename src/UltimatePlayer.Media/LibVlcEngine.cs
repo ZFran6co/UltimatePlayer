@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using LibVLCSharp.Shared;
 using VlcMedia = LibVLCSharp.Shared.Media;
 using UltimatePlayer.Core.Diagnostics;
@@ -15,7 +16,6 @@ namespace UltimatePlayer.Media;
 /// </summary>
 public sealed class LibVlcEngine : IMediaEngine
 {
-    private const int MaxPreparedMedia = 2;
     private const int MaxVlcLogLinesPerMedia = 40;
 
     private static readonly string[] BaseOptions =
@@ -36,8 +36,9 @@ public sealed class LibVlcEngine : IMediaEngine
     private readonly BlockingCollection<Action> _queue = new(new ConcurrentQueue<Action>());
     private readonly Thread _worker;
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Dictionary<string, VlcMedia> _prepared = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Queue<string> _preparedOrder = new();
+    private readonly object _warmedGate = new();
+    private readonly HashSet<string> _warmed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<string> _warmedOrder = new();
 
     private LibVLC? _libVlc;
     private MediaPlayer? _player;
@@ -147,7 +148,7 @@ public sealed class LibVlcEngine : IMediaEngine
             }
 
             _vlcLogLines = 0;
-            var media = TakePrepared(path) ?? new VlcMedia(_libVlc, path, FromType.FromPath);
+            var media = new VlcMedia(_libVlc, path, FromType.FromPath);
             if (options.SoftwareDecoding)
             {
                 media.AddOption(":avcodec-hw=none");
@@ -199,35 +200,66 @@ public sealed class LibVlcEngine : IMediaEngine
         });
     }
 
+    /// <summary>
+    /// Préparation d'un fichier voisin : ses premiers et derniers mégaoctets sont lus en arrière-plan pour que
+    /// l'ouverture suivante trouve le fichier dans le cache disque (l'index d'un MP4 ShadowPlay est souvent à la fin).
+    /// <para>
+    /// La version 0.1 demandait à LibVLC une pré-analyse (Media.Parse) puis libérait les plus anciennes ; libérer un
+    /// média de LibVLC 3 pendant son analyse peut corrompre sa mémoire. LibVLC n'intervient plus ici.
+    /// </para>
+    /// </summary>
     public void Prepare(string path)
     {
-        Enqueue(() =>
+        lock (_warmedGate)
         {
-            if (_libVlc is null || _prepared.ContainsKey(path))
+            if (_warmed.Contains(path))
             {
                 return;
             }
 
-            try
+            _warmed.Add(path);
+            _warmedOrder.Enqueue(path);
+            while (_warmedOrder.Count > 16)
             {
-                var media = new VlcMedia(_libVlc, path, FromType.FromPath);
-                _prepared[path] = media;
-                _preparedOrder.Enqueue(path);
-                _ = media.Parse(MediaParseOptions.ParseLocal, timeout: 3000);
-                while (_preparedOrder.Count > MaxPreparedMedia)
+                _warmed.Remove(_warmedOrder.Dequeue());
+            }
+        }
+
+        _ = Task.Run(() => WarmUpFileCache(path));
+    }
+
+    private void WarmUpFileCache(string path)
+    {
+        const int Head = 4 * 1024 * 1024;
+        const int Tail = 2 * 1024 * 1024;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
+            var buffer = new byte[1 << 16];
+            var read = 0;
+            while (read < Head)
+            {
+                var count = stream.Read(buffer, 0, buffer.Length);
+                if (count <= 0)
                 {
-                    var oldest = _preparedOrder.Dequeue();
-                    if (_prepared.Remove(oldest, out var evicted))
-                    {
-                        evicted.Dispose();
-                    }
+                    return;
+                }
+
+                read += count;
+            }
+
+            if (stream.Length > Head + Tail)
+            {
+                stream.Seek(-Tail, SeekOrigin.End);
+                while (stream.Read(buffer, 0, buffer.Length) > 0)
+                {
                 }
             }
-            catch (Exception ex) when (ex is VLCException or InvalidOperationException or ArgumentException)
-            {
-                _logger.Warn($"Préparation impossible ({ex.Message}) : {path}");
-            }
-        });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.Warn($"Préparation impossible ({ex.Message}) : {path}");
+        }
     }
 
     public void Play()
@@ -563,23 +595,6 @@ public sealed class LibVlcEngine : IMediaEngine
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private VlcMedia? TakePrepared(string path)
-    {
-        if (!_prepared.Remove(path, out var media))
-        {
-            return null;
-        }
-
-        var remaining = _preparedOrder.Where(p => !string.Equals(p, path, StringComparison.OrdinalIgnoreCase)).ToList();
-        _preparedOrder.Clear();
-        foreach (var item in remaining)
-        {
-            _preparedOrder.Enqueue(item);
-        }
-
-        return media;
-    }
-
     private void Post(int generation, Action action)
     {
         _ui.Post(_ =>
@@ -636,10 +651,6 @@ public sealed class LibVlcEngine : IMediaEngine
             {
                 _player?.Stop();
                 _media?.Dispose();
-                foreach (var prepared in _prepared.Values)
-                {
-                    prepared.Dispose();
-                }
 
                 _player?.Dispose();
                 _libVlc?.Dispose();

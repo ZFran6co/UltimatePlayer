@@ -57,7 +57,7 @@ public interface IMediaEngine : IDisposable
     /// <summary>Ouvre et lit un fichier en réutilisant le même lecteur.</summary>
     void Open(string path, MediaOpenOptions options);
 
-    /// <summary>Prépare un fichier à l'avance (métadonnées lues) sans démarrer la lecture.</summary>
+    /// <summary>Prépare un fichier voisin à l'avance (lecture anticipée pour le cache disque), sans démarrer la lecture.</summary>
     void Prepare(string path);
 
     void Play();

@@ -2,6 +2,33 @@
 
 Les notes de chaque release GitHub sont tirées de ce fichier (section dont le titre commence par l'étiquette).
 
+## v0.2.0 — 15 décembre 2026
+
+Corrections et améliorations demandées après les essais de la v0.1.0 (lot 1 de la [demande 0.2](docs/DEMANDE_0.2.md)). La mise à jour depuis le dépôt (lot 2) n'est pas encore incluse : elle attend des choix sur le dépôt, voir `docs/STATUT.md`.
+
+**Corrections**
+
+- **Panneau Cut toujours affiché, croix sans effet.** Cause : le panneau prenait le Cut pour contexte de données, mais sa visibilité était liée à `Cut.IsOpen` comme s'il était resté dans le contexte du lecteur. La liaison échouait, et le panneau restait donc visible quoi qu'il arrive. Il est maintenant fermé par défaut, la croix le ferme vraiment, et la vidéo continue. Un test automatique détecte désormais ce type d'erreur.
+- **À-coup de 0,5 à 1 s après un changement de vitesse.** Cause, trouvée dans le code de LibVLC 3 : le son est préparé jusqu'à 2 s à l'avance, à l'ancienne vitesse, puis rattrapé lentement. La lecture est maintenant recalée sur la position exacte à chaque changement effectif ; les demandes rapides sont fusionnées et les appels superflus supprimés. Détails et réglage dans `docs/DECODAGE.md`.
+
+**Nouveautés**
+
+- Grandes flèches précédent / suivant à gauche et à droite de la vidéo, blanches, bleues au survol.
+- Glissement : maintenir le clic gauche et glisser vers la droite pour le clip suivant, vers la gauche pour le précédent. Un maintien sans bouger reste le 2x.
+- Clic droit sur la vidéo : tout le HUD disparaît, la lecture continue ; un vrai mouvement de souris le fait revenir. Les contrôles ne clignotent plus quand la souris est presque immobile.
+- Réglages, **Lecteur par défaut** : le bouton « Définir Ultimate Player comme lecteur par défaut » prépare les associations, ouvre la page officielle de Windows et affiche ce que Windows a réellement retenu. HEIC et AVIF ne sont associés que si leur codec Windows est présent.
+- Nouveaux conteneurs vidéo : `.mts`, `.m2ts`, `.3gp`, `.vob`, `.ogv`, `.asf`. Ils se lisent, mais ne se découpent pas.
+- Nom affiché « Ultimate Player » (interface, installateur, Windows). Les identifiants techniques, les réglages et l'emplacement d'installation ne changent pas.
+
+**Validé**
+
+- 252 tests automatiques, sous Linux et dans la CI Windows.
+- Nouveau test d'interface Windows (UI Automation, vrais clics), à chaque passage de la CI : Cut, clic droit, flèches, glissement, vitesses, bouton lecteur par défaut, et décodage réel d'un échantillon de chaque conteneur vidéo déclaré.
+
+**À vérifier par toi**
+
+- Le ressenti des gestes et des flèches, le son aux changements de vitesse (la CI n'a pas de carte son) et les écrans Windows des applications par défaut : tests 1 à 6 de `docs/TESTS_MANUELS.md`.
+
 ## v0.1.0 — 15 décembre 2026
 
 Première version téléchargeable, à tester sous Windows. Toutes les fonctions du cahier des charges sont implémentées. La plupart restent **à valider à la main sous Windows** avec la checklist `docs/TESTS_MANUELS.md` ; le statut de chaque fonction est dans `docs/STATUT.md`.

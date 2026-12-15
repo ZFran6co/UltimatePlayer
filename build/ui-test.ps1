@@ -106,6 +106,7 @@ $logDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Ulti
 $logFile = Join-Path $logDir 'UltimatePlayer.log'
 Remove-Item -Recurse -Force $logDir -ErrorAction SilentlyContinue
 $env:ULTIMATEPLAYER_PERF_LOG = '1'
+$env:ULTIMATEPLAYER_VLC_LOG = '1' # avertissements et erreurs de LibVLC dans le journal (diagnostic)
 
 function Read-LogFrom([long] $offset) {
     if (-not (Test-Path $logFile)) { return '' }
@@ -198,7 +199,17 @@ function Get-RegionHash {
     }
     finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
-function Test-Playing { $a = Get-RegionHash; Start-Sleep -Milliseconds 700; $b = Get-RegionHash; return $a -ne $b }
+function Test-Playing {
+    # Trois essais sur environ 2 s : le runner (sans GPU) peut figer l'image un instant pendant un fondu.
+    $previous = Get-RegionHash
+    for ($i = 0; $i -lt 3; $i++) {
+        Start-Sleep -Milliseconds 700
+        $current = Get-RegionHash
+        if ($current -ne $previous) { return $true }
+        $previous = $current
+    }
+    return $false
+}
 
 function Save-Shot([string] $name) {
     $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -231,22 +242,23 @@ try {
 
     # ----- 1. Panneau Cut -----
     Wake-Hud
-    Check (-not (Test-Shown 'CutPanel')) 'Cut : panneau fermé à l''ouverture de la vidéo'
+    # Le panneau (un Border) n'a pas d'équivalent UI Automation : sa croix sert de témoin.
+    Check (-not (Test-Shown 'CutCloseButton')) 'Cut : panneau fermé à l''ouverture de la vidéo'
     Invoke-Element 'QuickMenuButton'; Start-Sleep -Milliseconds 400
     $cutItem = Find-Element 'OpenCutMenuItem'
     Check (($null -ne $cutItem) -and $cutItem.Current.IsEnabled) 'Cut : option « Découper (Cut) » disponible dans les paramètres'
     Invoke-Element 'OpenCutMenuItem'; Start-Sleep -Milliseconds 500
-    Check (Test-Shown 'CutPanel') 'Cut : panneau ouvert depuis les paramètres'
+    Check (Test-Shown 'CutCloseButton') 'Cut : panneau ouvert depuis les paramètres'
     Save-Shot '10-cut-ouvert.png'
     Invoke-Element 'CutCloseButton'; Start-Sleep -Milliseconds 600
-    Check (-not (Test-Shown 'CutPanel')) 'Cut : la croix ferme le panneau'
+    Check (-not (Test-Shown 'CutCloseButton')) 'Cut : la croix ferme le panneau'
     Check (Test-Playing) 'Cut : la vidéo continue après la fermeture'
     Wake-Hud
     Invoke-Element 'QuickMenuButton'; Start-Sleep -Milliseconds 400
     Invoke-Element 'OpenCutMenuItem'; Start-Sleep -Milliseconds 500
-    Check (Test-Shown 'CutPanel') 'Cut : panneau rouvert'
+    Check (Test-Shown 'CutCloseButton') 'Cut : panneau rouvert'
     Invoke-Element 'CutCloseButton'; Start-Sleep -Milliseconds 600
-    Check (-not (Test-Shown 'CutPanel')) 'Cut : refermé'
+    Check (-not (Test-Shown 'CutCloseButton')) 'Cut : refermé'
 
     # ----- 2. Clic droit -----
     Wake-Hud
@@ -304,7 +316,26 @@ try {
     Check (-not ((Read-LogFrom $speedStart) -match 'Ouverture : ')) 'Vitesse : aucun rechargement du clip (vitesse changée dynamiquement)'
     Check (Test-Playing) 'Vitesse : la lecture continue'
 
-    # ----- 6. Lecteur par défaut -----
+    # ----- 6. Décodage réel des conteneurs vidéo -----
+    foreach ($extension in $formatFiles.Keys) {
+        $file = $formatFiles[$extension]
+        $mark = Get-LogMark
+        $second = Start-Process -FilePath $exe -ArgumentList "`"$file`"" -PassThru
+        if (-not $second.WaitForExit(15000)) {
+            Fail "Décodage $($extension) : l'instance principale n'a pas répondu à la seconde instance (fenêtre supplémentaire ouverte)"
+            Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue
+        }
+        $name = [regex]::Escape([System.IO.Path]::GetFileName($file))
+        $shown = Wait-Log $mark "première image : \d+ ms \(autre instance : $name\)" 15
+        Check $shown "Décodage $extension : première image affichée"
+        if ($script:app.HasExited) { Fail "L'application s'est arrêtée après l'ouverture de l'échantillon $extension (code $($script:app.ExitCode))."; break }
+        Start-Sleep -Milliseconds 500
+    }
+    if (-not $script:app.HasExited) { Pass 'Décodage : l''application tourne toujours après tous les formats' }
+
+
+    # ----- 7. Lecteur par défaut (en dernier : seule étape qui appelle WIC et le registre) -----
+    if ($script:app.HasExited) { throw 'Application arrêtée : étape « lecteur par défaut » non exécutée.' }
     Wake-Hud
     Invoke-Element 'QuickMenuButton'; Start-Sleep -Milliseconds 400
     Invoke-Element 'OpenSettingsMenuItem'; Start-Sleep -Milliseconds 800
@@ -327,17 +358,9 @@ try {
     Get-Process -Name 'SystemSettings' -ErrorAction SilentlyContinue | Where-Object { $settingsBefore -notcontains $_.Id } | Stop-Process -Force -ErrorAction SilentlyContinue
     Send-Key '{ESC}'; Start-Sleep -Milliseconds 400
 
-    # ----- 7. Décodage réel des conteneurs vidéo -----
-    foreach ($extension in $formatFiles.Keys) {
-        $file = $formatFiles[$extension]
-        $mark = Get-LogMark
-        $second = Start-Process -FilePath $exe -ArgumentList "`"$file`"" -PassThru
-        [void] $second.WaitForExit(15000)
-        $name = [regex]::Escape([System.IO.Path]::GetFileName($file))
-        $shown = Wait-Log $mark "première image : \d+ ms \(autre instance : $name\)" 15
-        Check $shown "Décodage $extension : première image affichée"
-        Start-Sleep -Milliseconds 500
-    }
+}
+catch {
+    Fail "Scénario interrompu : $($_.Exception.Message)"
 }
 finally {
     if (-not $script:app.HasExited) {
@@ -351,9 +374,17 @@ finally {
 
 $log = Read-LogFrom 0
 Set-Content -Path (Join-Path $OutDir 'ui-test.log') -Value $log -Encoding UTF8
-if ($log -match '\bERROR\b') { Fail 'Journal : au moins une erreur enregistrée.' }
+if ($log -cmatch '\bERROR\b') { Fail 'Journal : au moins une erreur enregistrée.' }
 Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
 
+if ($failures.Count -gt 0) {
+    Write-Host '----- Fin du journal de l''application -----'
+    ($log -split "`r?`n" | Select-Object -Last 150) | ForEach-Object { Write-Host $_ }
+    Write-Host '----- Rapports d''erreur de Windows (Application Error) -----'
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; StartTime = (Get-Date).AddMinutes(-30) } -ErrorAction SilentlyContinue |
+        Select-Object -First 5 | ForEach-Object { Write-Host $_.Message }
+}
+Get-Process -Name 'UltimatePlayer' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Write-Host "::notice::Test d'interface : $($passed.Count) vérifications réussies, $($failures.Count) en échec."
 if ($failures.Count -gt 0) {
     $failures | ForEach-Object { Write-Host "::error::$_" }

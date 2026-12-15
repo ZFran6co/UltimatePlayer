@@ -1,4 +1,4 @@
-# UltimatePlayer
+# Ultimate Player
 
 Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personnel. On l'ouvre sur un fichier depuis l'Explorateur, puis on parcourt tous les autres fichiers du dossier avec les flèches du clavier. Il ajoute la vitesse de lecture, le passage en 2x quand on maintient le clic, et un découpage intégré (Cut).
 
@@ -9,9 +9,9 @@ Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personn
 1. Ouvrir la page **Releases** du dépôt (il faut être connecté au compte GitHub, le dépôt est privé).
 2. Télécharger `UltimatePlayer-Setup-x.y.z.exe`, puis le lancer. L'installation se fait pour l'utilisateur courant, sans droits administrateur, dans `%LOCALAPPDATA%\Programs\UltimatePlayer`, avec un raccourci dans le menu Démarrer.
 3. **SmartScreen** : l'installateur n'est pas signé. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
-4. Pour en faire le lecteur par défaut : Réglages d'UltimatePlayer, **Associations de fichiers…** (ou Paramètres Windows, Applications, Applications par défaut, UltimatePlayer). Windows ne permet pas à une application de se déclarer lecteur par défaut toute seule.
+4. Pour en faire le lecteur par défaut : roue dentée, **Tous les réglages**, section **Lecteur par défaut**, bouton **Définir Ultimate Player comme lecteur par défaut**. Ultimate Player prépare ses associations, ouvre la page Windows des applications par défaut (sur sa propre page sous Windows 11), puis affiche ce que Windows a réellement retenu. Windows ne permet à aucune application de se déclarer lecteur par défaut toute seule : la confirmation se fait dans cette page, avec le bouton « Définir par défaut » s'il est proposé, sinon type par type.
 
-**Version portable** : `UltimatePlayer-x.y.z-portable-x64.zip`, à décompresser n'importe où. Elle fonctionne de la même façon, mais sans associations de fichiers ni entrée « Ouvrir avec ».
+**Version portable** : `UltimatePlayer-x.y.z-portable-x64.zip`, à décompresser n'importe où. Elle fonctionne de la même façon. Elle n'installe aucune association ; le bouton **Définir Ultimate Player comme lecteur par défaut** les crée pour le dossier où elle se trouve (à refaire si on la déplace).
 
 **Vérification** : `SHA256SUMS.txt`, publié avec chaque version, donne l'empreinte de chaque fichier (`Get-FileHash <fichier> -Algorithm SHA256` dans PowerShell).
 
@@ -21,11 +21,13 @@ Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personn
 
 - **Ouvrir** : double-clic sur une vidéo, un son ou une photo dans l'Explorateur, « Ouvrir avec », ou glisser-déposer dans la fenêtre. Un seul UltimatePlayer est ouvert à la fois : un nouveau fichier s'ouvre dans la fenêtre existante, qui passe au premier plan.
 - **Liste du dossier** : l'ouverture d'un fichier crée une liste temporaire des vidéos, sons et photos du même dossier, sans les sous-dossiers ni les fichiers temporaires (`.tmp`, `.part`, `.crdownload`). Ordre : nom naturel, comme l'Explorateur (`clip_2` avant `clip_10`), ou date de modification. La liste suit le dossier en direct : fichiers ajoutés, renommés ou supprimés.
-- **Contrôles** : ils apparaissent quand on bouge la souris et disparaissent après 3 s (2, 3 ou 5 s au choix). Ils restent affichés en pause, au survol et quand un menu est ouvert.
-- **Maintien du clic** : maintenir le clic gauche sur la vidéo passe en 2x. Le relâchement rétablit la vitesse précédente. Un clic court met en pause ou relance, un double-clic bascule le plein écran.
-- **Vitesse** : de 0,25x à 4x (roue dentée, Vitesse), touches 0 / 1 / 2 / 3. Le son garde sa hauteur. La vitesse choisie vaut pour la session et revient à 1x au lancement suivant.
+- **Contrôles** : ils apparaissent quand on bouge la souris et disparaissent après 3 s (2, 3 ou 5 s au choix). Ils restent affichés en pause, au survol et quand un menu est ouvert. **Clic droit** sur la vidéo : tout disparaît (contrôles, flèches, badges) jusqu'au prochain vrai mouvement de souris ; la lecture continue.
+- **Flèches latérales** : à gauche et à droite de la vidéo, fichier précédent et suivant ; elles passent au bleu au survol et suivent l'affichage des contrôles.
+- **Maintien du clic** : maintenir le clic gauche sur la vidéo sans bouger passe en 2x. Le relâchement rétablit la vitesse précédente. Un clic court met en pause ou relance, un double-clic bascule le plein écran.
+- **Glissement** : maintenir le clic gauche et glisser franchement vers la droite ouvre le fichier suivant, vers la gauche le précédent (une fois par geste). Un glissement qui commence avant le 2x ne déclenche ni pause ni 2x.
+- **Vitesse** : de 0,25x à 4x (roue dentée, Vitesse), touches 0 / 1 / 2 / 3. Le son garde sa hauteur. La lecture est recalée à chaque changement pour éviter le décalage du son (voir [docs/DECODAGE.md](docs/DECODAGE.md)). La vitesse choisie vaut pour la session et revient à 1x au lancement suivant.
 - **Photos** : ajustées à la fenêtre, zoom à la molette (centré sur le curseur) de 10 % à 800 %, double-clic pour basculer entre l'ajustement et 100 %, glisser pour se déplacer, rotation visuelle (le fichier n'est jamais modifié).
-- **Cut** : roue dentée, **Découper (Cut)**. Choisir le début et la fin (poignées, touches I et O, ou champs `h:mm:ss.mmm`), le mode **Rapide** (copie sans perte, début aligné sur l'image clé précédente) ou **Précis** (réencodage H.264, à l'image près), puis **Exporter le clip**. Le clip est écrit à côté de l'original (`nom_cut.mp4`, puis `nom_cut_2.mp4`, etc.). Aucun fichier n'est jamais écrasé.
+- **Cut** : roue dentée, **Découper (Cut)** ; la croix du panneau le referme sans arrêter la vidéo. Choisir le début et la fin (poignées, touches I et O, ou champs `h:mm:ss.mmm`), le mode **Rapide** (copie sans perte, début aligné sur l'image clé précédente) ou **Précis** (réencodage H.264, à l'image près), puis **Exporter le clip**. Le clip est écrit à côté de l'original (`nom_cut.mp4`, puis `nom_cut_2.mp4`, etc.). Aucun fichier n'est jamais écrasé.
 - **Suppression de l'original** : uniquement proposée après un Cut réussi et vérifié, avec « Non, conserver les deux fichiers » comme choix par défaut. La suppression est définitive (sans passer par la Corbeille). Aucune autre action de l'application ne supprime de fichier.
 
 ### Raccourcis clavier
@@ -46,9 +48,20 @@ Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personn
 
 Les raccourcis sont désactivés pendant la saisie dans un champ (temps du Cut). Aucune touche ne supprime de fichier.
 
+### Souris
+
+| Geste sur la vidéo | Action |
+|---|---|
+| Clic | Lecture / pause |
+| Double-clic | Plein écran |
+| Maintien sans bouger | 2x tant que le bouton est enfoncé |
+| Maintien et glissement vers la droite / la gauche | Fichier suivant / précédent |
+| Clic droit | Masque tout le HUD jusqu'au prochain mouvement |
+| Molette | Zoom (photos) |
+
 ### Formats
 
-Extensions reconnues : vidéo `.mp4 .mkv .avi .mov .wmv .webm .flv .mpg .mpeg .ts .m4v`, animation `.gif`, audio `.mp3 .m4a .aac .flac .wav .ogg .opus .wma`, image `.jpg .jpeg .png .webp .bmp .tif .tiff .avif .heic`.
+Extensions reconnues : vidéo `.mp4 .mkv .avi .mov .wmv .webm .flv .mpg .mpeg .ts .m4v .mts .m2ts .3gp .vob .ogv .asf`, animation `.gif`, audio `.mp3 .m4a .aac .flac .wav .ogg .opus .wma`, image `.jpg .jpeg .png .webp .bmp .tif .tiff .avif .heic`. Le Cut s'applique aux conteneurs couverts par ses tests : `.mp4 .mkv .avi .mov .wmv .webm .flv .mpg .mpeg .ts .m4v`.
 
 Reconnaître une extension ne veut pas dire qu'elle est compatible : un format ne sera déclaré compatible qu'après un décodage réel sous Windows (checklist des tests manuels). À ce jour, seuls H.264/AAC (MP4) et VP9/Opus (WebM) ont été décodés, par FFmpeg, dans les tests automatiques du Cut. AVIF et HEIC nécessitent les extensions d'images de Windows ; sans elles, l'application affiche « Format non pris en charge sur cet ordinateur ».
 

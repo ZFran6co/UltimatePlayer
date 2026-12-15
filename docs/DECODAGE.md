@@ -27,6 +27,32 @@ Options par média :
 | GIF animé | `:demux=avformat`, `:input-repeat=65535` (boucle sans réouverture) |
 | Reprise après erreur | `:start-time=<s>` (une seconde avant la position atteinte) |
 
+## Changement de vitesse
+
+**Symptôme (v0.1)** : après un changement de vitesse (2x puis retour à 1x, 1x → 0,5x…), le son se déforme ou se coupe pendant une demi-seconde à une seconde, comme un « recalibrage ».
+
+**Cause, établie dans le code de LibVLC 3.0.24** (`src/input/decoder.c`, `src/audio_output/dec.c`, `modules/audio_output/wasapi.c`) :
+
+1. Le décodeur audio remet chaque bloc à la sortie audio jusqu'à **2 s avant** son heure de lecture (`DecoderTimedWait(pts - AOUT_MAX_PREPARE_TIME)`, avec `AOUT_MAX_PREPARE_TIME` = 2 s). WASAPI est ouvert avec un tampon de la même durée ; DirectSound et waveOut, les replis, gardent eux aussi tout ce qu'on leur donne. Aucune option de LibVLC 3 ne réduit cette avance.
+2. Ce son d'avance a déjà été traité (filtre `scaletempo`) à l'**ancienne** vitesse. Changer la vitesse ne fait que recaler l'horloge de lecture (`input_clock_ChangeRate`) : ni les décodeurs ni les tampons audio ne sont vidés.
+3. La sortie audio constate alors un écart avec la nouvelle horloge (`aout_DecSynchronize`). Au-delà de quelques dizaines de millisecondes, elle vide ses tampons (« playback way too late: flushing buffers ») ou insère du silence. En deçà, elle **rééchantillonne le son jusqu'à ±10 %**, volontairement lentement, « pour le confort de l'auditeur ». C'est le recalibrage audible.
+
+Côté application, la v0.1 n'appliquait la vitesse qu'une fois par changement, sans relancer le lecteur. Elle renvoyait seulement la sourdine au moteur à chaque changement : cet appel superflu est supprimé.
+
+**Correction (v0.2)** : après un changement de vitesse **effectif**, le lecteur est repositionné à l'endroit exact où il se trouve (`MediaPlayer.Time = Time`, recherche précise). Cela vide les tampons audio préparés à l'ancienne vitesse : le son repart aussitôt, à la nouvelle vitesse et synchronisé, sans relancer le lecteur ni rouvrir le fichier. De plus :
+
+- les demandes rapprochées sont fusionnées : seule la dernière vitesse est appliquée ;
+- une demande à la vitesse déjà en place ne fait rien (pas de recalage inutile, notamment à l'ouverture d'un fichier) ;
+- la vitesse n'est plus renvoyée au moteur à chaque nouveau fichier : elle est donnée à l'ouverture.
+
+**Contrepartie** : la recherche précise redécode depuis l'image clé précédente. L'image peut donc s'immobiliser un court instant au changement, de quelques dizaines à quelques centaines de millisecondes selon l'espacement des images clés et le décodage matériel. À vérifier à l'écoute et à l'œil (test 4 de la checklist). Si le résultat est moins bon que l'ancien comportement sur vos clips, désactivez le recalage dans `%APPDATA%\UltimatePlayer\settings.json` :
+
+```json
+"speedChangeResync": false
+```
+
+Le journal des performances écrit chaque changement : `Perf moteur : vitesse 2x appliquée avec recalage`. Une suppression complète sans aucune contrepartie demanderait une sortie audio à faible latence propre à l'application, ou LibVLC 4, dont l'horloge a été réécrite mais qui n'existe pas encore en version stable.
+
 ## Clips NVIDIA ShadowPlay
 
 **À faire.** Le cahier des charges prévoit de régler les options de tolérance de LibVLC sur 3 à 5 clips problématiques. Ces clips n'ont pas encore été fournis : aucune option spécifique n'est appliquée pour l'instant.
