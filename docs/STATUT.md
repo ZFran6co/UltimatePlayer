@@ -3,22 +3,31 @@
 Règle du cahier des charges : une fonction est **terminée et testée** quand ses tests de tous les niveaux requis ont réussi ; **implémentée, non validée sous Windows** quand seul le niveau A a réussi ; **à développer** sinon.
 
 - **Niveau A** : tests xUnit de `Core`. **214/214 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
-- **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.2.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). La création de la release sur étiquette `v*` n'a pas encore été exécutée.
+- **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.5.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). La création de la release sur étiquette `v*` n'a pas encore été exécutée.
 - **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md). **Pas encore exécuté.**
 
-Mis à jour le 15 décembre 2026, après le 2ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
+Mis à jour le 15 décembre 2026, après le 5ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
 
 ### Test de fumée (niveau B) du 15 décembre 2026
 
-Sur le runner Windows (sans GPU ni carte son), dans un dossier `UltimatePlayer smoke été` (espaces et accent) :
+Sur le runner Windows (sans GPU ni carte son), dans un dossier `UltimatePlayer smoke été` (espaces et accent). Résultats des passages 2, 4 et 5 :
 
 | Vérification | Résultat |
 |---|---|
-| Lancement avec un clip en argument, comme depuis l'Explorateur | Réussi : LibVLC 3.0.24 initialisé, dossier analysé en 13 ms |
-| Ouverture → première image du clip | 51 ms ; 1 240 ms depuis le lancement du processus (démarrage à froid) |
-| Seconde instance lancée avec une photo | Réussi : elle passe la main et se ferme ; la photo s'affiche dans la première fenêtre en 59 ms |
-| Captures d'écran (artefact `smoke-test`) | 1024 × 768, 85 couleurs distinctes pour la vidéo, 58 pour la photo : l'image n'est ni noire ni vide (à regarder toi-même dans l'artefact) |
-| Journal | Chemin écrit avant chaque ouverture, chronos présents, aucune erreur |
+| Lancement avec un clip en argument, comme depuis l'Explorateur | Réussi à chaque passage (LibVLC 3.0.24) |
+| Seconde instance lancée avec une photo | Réussi : elle passe la main et se ferme ; la photo s'affiche dans la première fenêtre (37 à 230 ms selon le passage) |
+| Captures d'écran (artefact `smoke-test`) | 1024 × 768, 84 à 85 couleurs distinctes pour la vidéo, 58 pour la photo : l'image n'est ni noire ni vide (à regarder toi-même dans l'artefact) |
+| Journal | Version affichée (`0.0.0-ci.5`), chemin écrit avant chaque ouverture, chronos présents, aucune erreur |
+
+Chronos du démarrage à froid (double-clic → première image ; cible : 1,0 s) :
+
+| Passage | Ouverture → première image | Depuis le lancement du processus | Remarque |
+|---|---|---|---|
+| 2 | 51 ms | 1 240 ms | Contrôles construits avant l'ouverture |
+| 4 | 727 ms | 1 625 ms | Contrôles construits pendant le décodage : première image retardée, corrigé au passage 5 |
+| 5 | 41 ms | 5 728 ms | Contrôles construits après la première image. Runner très lent ce jour-là (LibVLC initialisé en 3,2 s au lieu de 0,5 s, analyse de 3 fichiers en 2,5 s au lieu de 10 ms) |
+
+Les runners partagés varient trop pour juger la cible de 1,0 s : elle se mesure sur ton PC (niveau C, réglage « Journal des performances »).
 
 ## Lecture et navigation
 
@@ -91,7 +100,7 @@ Sur le runner Windows (sans GPU ni carte son), dans un dossier `UltimatePlayer s
 | Instance unique (canal nommé), fenêtre ramenée au premier plan | Implémentée, non validée sous Windows (B réussi) | B : seconde instance du test de fumée ; C |
 | Installateur Inno Setup par utilisateur (HKCU, menu Démarrer, désinstallation qui garde les réglages) | Implémentée, non validée sous Windows (A et B réussis ; installation à tester) | A : `InstallerTests` (extensions déclarées) ; B : compilation ; C |
 | Version portable sans associations, sommes SHA-256, release sur étiquette `v*` | Implémentée, non validée sous Windows (archive et sommes produites ; release à vérifier au premier tag) | B |
-| Performances (chronos au journal : ouverture → première image) | Implémentée, non validée sous Windows (B : 51 ms, 1 240 ms à froid sur le runner) | Mesures à faire sur ton PC (C) |
+| Performances (chronos au journal : ouverture → première image) | Implémentée, non validée sous Windows (B : chronos journalisés, voir plus haut) | Mesures à faire sur ton PC (C) |
 
 ## Hypothèses et interprétations
 
