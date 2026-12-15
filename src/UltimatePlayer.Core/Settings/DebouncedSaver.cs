@@ -1,3 +1,5 @@
+using UltimatePlayer.Core.Timing;
+
 namespace UltimatePlayer.Core.Settings;
 
 /// <summary>
@@ -9,15 +11,21 @@ public sealed class DebouncedSaver : IDisposable
     private readonly object _gate = new();
     private readonly Action _save;
     private readonly TimeSpan _delay;
-    private readonly Timer _timer;
+    private readonly IDelayTimer _timer;
     private bool _pending;
     private bool _disposed;
 
     public DebouncedSaver(Action save, TimeSpan? delay = null)
+        : this(save, new ThreadPoolDelayTimer(), delay)
+    {
+    }
+
+    /// <summary>Variante dont la minuterie est fournie (les tests la pilotent à la main).</summary>
+    public DebouncedSaver(Action save, IDelayTimer timer, TimeSpan? delay = null)
     {
         _save = save ?? throw new ArgumentNullException(nameof(save));
+        _timer = timer ?? throw new ArgumentNullException(nameof(timer));
         _delay = delay ?? TimeSpan.FromMilliseconds(400);
-        _timer = new Timer(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
     public bool HasPendingSave
@@ -41,7 +49,7 @@ public sealed class DebouncedSaver : IDisposable
             }
 
             _pending = true;
-            _timer.Change(_delay, Timeout.InfiniteTimeSpan);
+            _timer.Start(_delay, Flush);
         }
     }
 
@@ -56,7 +64,7 @@ public sealed class DebouncedSaver : IDisposable
             }
 
             _pending = false;
-            _timer.Change(Timeout.Infinite, Timeout.Infinite);
+            _timer.Stop();
             _save();
         }
     }

@@ -119,19 +119,37 @@ public class SettingsTests
     }
 
     [Fact]
-    public async Task Les_enregistrements_rapproches_sont_regroupes()
+    public void Les_enregistrements_rapproches_sont_regroupes()
     {
         var saves = 0;
-        using var saver = new DebouncedSaver(() => Interlocked.Increment(ref saves), TimeSpan.FromMilliseconds(150));
+        var timer = new FakeDelayTimer();
+        using var saver = new DebouncedSaver(() => saves++, timer, TimeSpan.FromMilliseconds(150));
         for (var i = 0; i < 10; i++)
         {
+            timer.AdvanceMs(100);
             saver.Request();
-            await Task.Delay(10);
         }
 
-        Assert.Equal(0, Volatile.Read(ref saves));
-        await Task.Delay(600);
-        Assert.Equal(1, Volatile.Read(ref saves));
+        Assert.Equal(0, saves);
+        Assert.True(saver.HasPendingSave);
+        timer.AdvanceMs(149);
+        Assert.Equal(0, saves);
+        timer.AdvanceMs(1);
+        Assert.Equal(1, saves);
+        Assert.False(saver.HasPendingSave);
+        timer.AdvanceMs(1000);
+        Assert.Equal(1, saves);
+    }
+
+    [Fact]
+    public async Task La_minuterie_reelle_finit_par_enregistrer()
+    {
+        var saved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var saver = new DebouncedSaver(() => saved.TrySetResult(), TimeSpan.FromMilliseconds(50));
+        saver.Request();
+        var finished = await Task.WhenAny(saved.Task, Task.Delay(TimeSpan.FromSeconds(10)));
+        Assert.Same(saved.Task, finished);
+        Assert.False(saver.HasPendingSave);
     }
 
     [Fact]
