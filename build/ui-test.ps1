@@ -434,6 +434,13 @@ try {
     $main = Get-MainWindow
     if ($null -eq $main) { throw 'Fenêtre principale introuvable par UI Automation.' }
     $rect = $main.Current.BoundingRectangle
+    if ($rect.X -lt 0) {
+        # Écran du runner (1024 px) plus étroit que la fenêtre par défaut (1280 px, centrée) : elle déborde à gauche,
+        # hors de portée de la souris. On la ramène dans l'écran, comme le ferait l'utilisateur.
+        $main.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern).Move(0, [math]::Max(0, $rect.Y))
+        Start-Sleep -Milliseconds 800
+        $rect = $main.Current.BoundingRectangle
+    }
     Update-View
     Write-Host "Fenêtre : $($main.Current.Name) ($([int]$rect.Width)x$([int]$rect.Height), zone vidéo $($script:vw)x$($script:vh))"
 
