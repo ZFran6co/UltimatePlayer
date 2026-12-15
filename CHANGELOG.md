@@ -4,7 +4,7 @@ Les notes de chaque release GitHub sont tirées de ce fichier (section dont le t
 
 ## v0.2.0 — 15 décembre 2026
 
-Corrections et améliorations demandées après les essais de la v0.1.0 (lot 1 de la [demande 0.2](docs/DEMANDE_0.2.md)). La mise à jour depuis le dépôt (lot 2) n'est pas encore incluse : elle attend des choix sur le dépôt, voir `docs/STATUT.md`.
+Corrections et améliorations demandées après les essais de la v0.1.0. La mise à jour depuis le dépôt (lot 2) n'est pas encore incluse : elle attend des choix sur le dépôt, voir `docs/STATUT.md`.
 
 **Corrections**
 

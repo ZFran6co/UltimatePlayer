@@ -41,11 +41,17 @@
   <ItemGroup>
     <Resource Include="Assets\UltimatePlayer.ico" />
   </ItemGroup>
+  <!-- Composants tiers : versions, licences et adresses du code source, livrés à côté de l'application. -->
+  <ItemGroup>
+    <None Include="..\..\LICENCES-TIERCES.txt" Link="LICENCES-TIERCES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- FFmpeg et ffprobe (récupérés par build/fetch-tools.ps1, jamais commités) copiés dans tools\. -->
   <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\tools\ffmpeg.exe')">
     <None Include="..\..\tools\ffmpeg.exe;..\..\tools\ffprobe.exe" Link="tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\tools\FFmpeg-LICENSE.txt')">
     <None Include="..\..\tools\FFmpeg-LICENSE.txt" Link="tools\FFmpeg-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\tools\FFmpeg-README.txt" Link="tools\FFmpeg-README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\tools\FFmpeg-README.txt')" />
   </ItemGroup>
 </Project>

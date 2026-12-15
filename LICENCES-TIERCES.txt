@@ -1,0 +1,26 @@
+Ultimate Player — composants tiers
+===================================
+
+Ultimate Player est livré avec les composants suivants. Chacun reste soumis à sa propre licence.
+
+FFmpeg 7.1.1 (ffmpeg.exe et ffprobe.exe, dans le dossier tools\)
+  Licence : GNU GPL version 3 (texte complet : tools\FFmpeg-LICENSE.txt).
+  Programmes séparés, lancés par Ultimate Player pour la fonction Cut ; ils ne sont pas modifiés.
+  Build utilisé : « essentials » 7.1.1 de gyan.dev, tel que publié sur
+    https://github.com/GyanD/codexffmpeg/releases/tag/7.1.1
+  Configuration de compilation et bibliothèques incluses : tools\FFmpeg-README.txt et https://www.gyan.dev/ffmpeg/builds/
+  Code source correspondant de FFmpeg 7.1.1 : https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz
+  Sur simple demande (ticket du dépôt), une copie du code source correspondant est fournie.
+
+LibVLC 3.0.24 (dossier libvlc\, paquet NuGet VideoLAN.LibVLC.Windows 3.0.24)
+  Licence : GNU LGPL version 2.1 ou ultérieure ; certains modules sont sous GPL version 2 ou ultérieure.
+  Bibliothèques chargées dynamiquement, non modifiées.
+  Code source : https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz
+
+LibVLCSharp 3.10.2
+  Licence : GNU LGPL version 2.1 ou ultérieure.
+  Code source : https://code.videolan.org/videolan/LibVLCSharp (étiquette 3.10.2)
+
+SkiaSharp 3.119.4 — licence MIT — https://github.com/mono/SkiaSharp
+CommunityToolkit.Mvvm 8.4.2 — licence MIT — https://github.com/CommunityToolkit/dotnet
+Runtime .NET 10 (application autonome) — licence MIT — https://github.com/dotnet/runtime

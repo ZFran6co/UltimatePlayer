@@ -6,7 +6,7 @@ Pour les mesures de temps : activer **Réglages, Diagnostic, Journal de performa
 
 ## Version 0.2 (corrections et améliorations)
 
-Ces tests reprennent ceux de la [demande de la version 0.2](DEMANDE_0.2.md). La CI Windows en exécute automatiquement une partie (`build/ui-test.ps1`, voir [STATUT.md](STATUT.md)) : ici, il s'agit de les refaire à la main, avec le ressenti, le son et un vrai bureau Windows.
+Ces tests couvrent les nouveautés de la version 0.2. La CI Windows en exécute automatiquement une partie (`build/ui-test.ps1`, voir [STATUT.md](STATUT.md)) : ici, il s'agit de les refaire à la main, avec le ressenti, le son et un vrai bureau Windows.
 
 **Test 1 — Panneau Cut**
 - [ ] Ouvrir une vidéo : le panneau Cut est fermé.

@@ -7,7 +7,7 @@ Règle du cahier des charges : une fonction est **terminée et testée** quand s
 - **Niveau B, test d'interface** (v0.2, `build/ui-test.ps1`) : l'application publiée est pilotée par UI Automation et de vrais clics de souris sur le runner Windows. **65 vérifications sur 65 réussies** au passage 18, dont 15 pour le zoom ; détail plus bas.
 - **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md). **Pas encore exécuté.**
 
-Mis à jour le 15 décembre 2026 : version 0.2, lot 1 ([demande](DEMANDE_0.2.md)), après le 15ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
+Mis à jour le 15 décembre 2026 : version 0.2, lot 1, après le 15ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
 
 ### Test de fumée (niveau B) du 15 décembre 2026
 
@@ -50,7 +50,7 @@ Enseignements des passages 2 à 10, appliqués dans le code :
 | 7. Lecteur par défaut | Implémentée, A et B réussis ; **C indispensable** (écrans de Windows) | Enregistrement HKCU identique à l'installateur (`FileAssociationPlan`), page officielle de Windows, état relu extension par extension (`AssocQueryString`), jamais d'écriture dans UserChoice ; HEIC/AVIF selon les décodeurs WIC | A : `InstallerTests`, `FileAssociationPlanTests` ; B : clés écrites, commande d'ouverture, message, pas de fausse réussite |
 | Conteneurs `.mts .m2ts .3gp .vob .ogv .asf` | Ajoutés, B réussi (décodage réel) | Lus par LibVLC ; non découpables (Cut limité aux conteneurs testés) | B : première image affichée pour un échantillon de chacun des 17 conteneurs vidéo déclarés |
 | Zoom de la vidéo à la souris (demande complémentaire) | Implémentée, A et B réussis (15 vérifications, passage 18) ; **C indispensable** (fluidité, qualité, ressenti) | Recadrage par la sortie vidéo de LibVLC (`crop geometry`, appliqué par Direct3D11 sans recréer la sortie ni relancer le décodage, réaffiché toutes les 80 ms même en pause) ; zone visible aux proportions de la vidéo, bornée ; point sous le curseur conservé (`VideoZoom`) ; passage animé de 120 ms | A : `VideoZoomTests` (11 cas : ancrage à 4 positions, minimum 100 %, paliers, bornes, bandes noires, pixels non carrés, touche Z), `HoldToSpeedTests` (déplacement) ; B : scénario de zoom du test d'interface |
-| 8. Mise à jour depuis le dépôt | **À développer** (lot 2) | En attente de trois choix : accès au dépôt privé, signature, version portable | — |
+| 8. Mise à jour depuis le dépôt | **À développer** (lot 2) | En attente de trois choix : accès au dépôt, signature, version portable | — |
 | 9. Nom « Ultimate Player » | Fait | Interface, titre, installateur, Windows ; identifiants techniques inchangés | A : `InstallerTests` |
 
 **Test d'interface (niveau B)** : 51 vérifications réussies au passage 15, puis 65 au passage 18 avec le zoom. Notamment :

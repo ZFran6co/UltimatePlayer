@@ -2,11 +2,11 @@
 
 Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personnel. On l'ouvre sur un fichier depuis l'Explorateur, puis on parcourt tous les autres fichiers du dossier avec les flèches du clavier. Il ajoute la vitesse de lecture, le passage en 2x quand on maintient le clic, et un découpage intégré (Cut).
 
-> **État du projet (v0.2).** Le code de toutes les fonctions du cahier des charges et des corrections de la [demande 0.2](docs/DEMANDE_0.2.md) est écrit, sauf la mise à jour depuis le dépôt (lot 2). 265 tests automatiques passent sous Linux et dans la CI Windows, ainsi qu'un test d'interface Windows qui pilote réellement l'application (65 vérifications, zoom compris). L'interface **n'a pas encore été validée à la main sous Windows** : voir [docs/STATUT.md](docs/STATUT.md) pour le statut de chaque fonction et [docs/TESTS_MANUELS.md](docs/TESTS_MANUELS.md) pour la checklist à dérouler.
+> **État du projet (v0.2).** Le code de toutes les fonctions du cahier des charges et des corrections de la version 0.2 est écrit, sauf la mise à jour depuis le dépôt (lot 2). 265 tests automatiques passent sous Linux et dans la CI Windows, ainsi qu'un test d'interface Windows qui pilote réellement l'application (65 vérifications, zoom compris). L'interface **n'a pas encore été validée à la main sous Windows** : voir [docs/STATUT.md](docs/STATUT.md) pour le statut de chaque fonction et [docs/TESTS_MANUELS.md](docs/TESTS_MANUELS.md) pour la checklist à dérouler.
 
 ## Installation
 
-1. Ouvrir la page **Releases** du dépôt (il faut être connecté au compte GitHub, le dépôt est privé).
+1. Ouvrir la page **Releases** du dépôt.
 2. Télécharger `UltimatePlayer-Setup-x.y.z.exe`, puis le lancer. L'installation se fait pour l'utilisateur courant, sans droits administrateur, dans `%LOCALAPPDATA%\Programs\UltimatePlayer`, avec un raccourci dans le menu Démarrer.
 3. **SmartScreen** : l'installateur n'est pas signé. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
 4. Pour en faire le lecteur par défaut : roue dentée, **Tous les réglages**, section **Lecteur par défaut**, bouton **Définir Ultimate Player comme lecteur par défaut**. Ultimate Player prépare ses associations, ouvre la page Windows des applications par défaut (sur sa propre page sous Windows 11), puis affiche ce que Windows a réellement retenu. Windows ne permet à aucune application de se déclarer lecteur par défaut toute seule : la confirmation se fait dans cette page, avec le bouton « Définir par défaut » s'il est proposé, sinon type par type.
@@ -121,7 +121,7 @@ iscc /DAppVersion=1.0.0 /DNumericVersion=1.0.0.0 /DPublishDir=$PWD\artifacts\pub
 1. Vérifier que l'application GitHub « Claude » est installée sur le dépôt (`github.com/apps/claude`, Configure).
 2. Créer **un** secret dans Paramètres du dépôt > Secrets and variables > Actions : soit `CLAUDE_CODE_OAUTH_TOKEN` (abonnement Claude Pro ou Max : jeton donné par `claude setup-token` dans Claude Code), soit `ANTHROPIC_API_KEY` (clé de la Claude Console, facturée à l'usage).
 
-Les Actions d'un dépôt privé consomment le quota gratuit mensuel ; les minutes Windows comptent double.
+Sur un dépôt privé, les Actions consomment le quota gratuit mensuel (minutes Windows comptées double) ; elles sont gratuites sur un dépôt public.
 
 ## Architecture
 
@@ -135,8 +135,8 @@ Les Actions d'un dépôt privé consomment le quota gratuit mensuel ; les minute
 
 La vidéo est rendue par LibVLC dans une fenêtre native, sur laquelle WPF ne peut pas dessiner. Les contrôles sont donc dans une fenêtre transparente qui appartient à la fenêtre principale et reste alignée sur sa zone cliente. Elle reçoit toute la souris de la zone vidéo sans prendre le clavier.
 
-Plus de détails : [docs/DECODAGE.md](docs/DECODAGE.md) (options LibVLC, diagnostic), [docs/STATUT.md](docs/STATUT.md) (statut des fonctions, hypothèses), [docs/CAHIER_DES_CHARGES.md](docs/CAHIER_DES_CHARGES.md).
+Plus de détails : [docs/DECODAGE.md](docs/DECODAGE.md) (options LibVLC, diagnostic), [docs/STATUT.md](docs/STATUT.md) (statut des fonctions, hypothèses).
 
 ## Licences
 
-UltimatePlayer est à usage personnel, sans redistribution. Il utilise LibVLC (LGPL 2.1+), LibVLCSharp (LGPL 2.1+), FFmpeg (build GPL v3, exécutable séparé dans `tools\`, licence dans `tools\FFmpeg-LICENSE.txt`), SkiaSharp (MIT) et CommunityToolkit.Mvvm (MIT).
+Ultimate Player utilise LibVLC (LGPL 2.1+), LibVLCSharp (LGPL 2.1+), FFmpeg (build GPL v3, exécutable séparé dans `tools\`, licence dans `tools\FFmpeg-LICENSE.txt`), SkiaSharp (MIT) et CommunityToolkit.Mvvm (MIT). Versions exactes et adresses de leur code source : [LICENCES-TIERCES.txt](LICENCES-TIERCES.txt), aussi livré avec l'application.
