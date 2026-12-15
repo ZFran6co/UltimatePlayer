@@ -202,8 +202,13 @@ function Get-MainWindow {
 }
 
 function Get-Overlay {
+    # Fenêtre possédée : UI Automation la place sous la fenêtre principale, pas à la racine du bureau.
+    $condition = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition($ae::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window)),
+        (New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, 'Ultimate Player — contrôles')))
     foreach ($window in (Get-AppWindows $script:app.Id)) {
-        if ($window.Current.Name -like '*contrôles*') { return $window }
+        $overlay = $window.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $condition)
+        if ($null -ne $overlay) { return $overlay }
     }
     return $null
 }
