@@ -2,7 +2,7 @@
 
 Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personnel. On l'ouvre sur un fichier depuis l'Explorateur, puis on parcourt tous les autres fichiers du dossier avec les flèches du clavier. Il ajoute la vitesse de lecture, le passage en 2x quand on maintient le clic, et un découpage intégré (Cut).
 
-> **État du projet.** Le code de toutes les fonctions du cahier des charges est écrit. La logique (liste, tri, maintien 2x, Cut, suppression, réglages) passe 213 tests automatiques sous Linux. L'interface Windows compile mais **n'a pas encore été validée sous Windows** : voir [docs/STATUT.md](docs/STATUT.md) pour le statut de chaque fonction et [docs/TESTS_MANUELS.md](docs/TESTS_MANUELS.md) pour la checklist à dérouler.
+> **État du projet.** Le code de toutes les fonctions du cahier des charges est écrit. La logique (liste, tri, maintien 2x, Cut, suppression, réglages) passe 213 tests automatiques sous Linux et dans la CI Windows, et le test de fumée Windows (lancement, vidéo, photo, instance unique) réussit. L'interface **n'a pas encore été validée à la main sous Windows** : voir [docs/STATUT.md](docs/STATUT.md) pour le statut de chaque fonction et [docs/TESTS_MANUELS.md](docs/TESTS_MANUELS.md) pour la checklist à dérouler.
 
 ## Installation
 

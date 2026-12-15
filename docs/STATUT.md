@@ -2,22 +2,34 @@
 
 Règle du cahier des charges : une fonction est **terminée et testée** quand ses tests de tous les niveaux requis ont réussi ; **implémentée, non validée sous Windows** quand seul le niveau A a réussi ; **à développer** sinon.
 
-- **Niveau A** : tests xUnit de `Core`. 213 tests réussis sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1). Ils doivent aussi passer dans la CI Windows (`windows-latest`, FFmpeg 7.1.1).
-- **Niveau B** : CI Windows (compilation, tests, installateur, test de fumée avec captures d'écran).
-- **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md).
+- **Niveau A** : tests xUnit de `Core`. **213/213 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
+- **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.2.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). La création de la release sur étiquette `v*` n'a pas encore été exécutée.
+- **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md). **Pas encore exécuté.**
 
-Mis à jour le 15 décembre 2026. Les niveaux B et C n'ont pas encore été exécutés : **aucune fonction ne peut encore être déclarée « terminée et testée »**. Ce tableau sera mis à jour après la première exécution de la CI Windows, puis après tes tests manuels.
+Mis à jour le 15 décembre 2026, après le 2ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
+
+### Test de fumée (niveau B) du 15 décembre 2026
+
+Sur le runner Windows (sans GPU ni carte son), dans un dossier `UltimatePlayer smoke été` (espaces et accent) :
+
+| Vérification | Résultat |
+|---|---|
+| Lancement avec un clip en argument, comme depuis l'Explorateur | Réussi : LibVLC 3.0.24 initialisé, dossier analysé en 13 ms |
+| Ouverture → première image du clip | 51 ms ; 1 240 ms depuis le lancement du processus (démarrage à froid) |
+| Seconde instance lancée avec une photo | Réussi : elle passe la main et se ferme ; la photo s'affiche dans la première fenêtre en 59 ms |
+| Captures d'écran (artefact `smoke-test`) | 1024 × 768, 85 couleurs distinctes pour la vidéo, 58 pour la photo : l'image n'est ni noire ni vide (à regarder toi-même dans l'artefact) |
+| Journal | Chemin écrit avant chaque ouverture, chronos présents, aucune erreur |
 
 ## Lecture et navigation
 
 | Fonction | Statut | Tests |
 |---|---|---|
 | Liste temporaire du dossier (vidéos, sons, photos ; sans sous-dossiers ni temporaires ; fichiers masqués ignorés sauf celui ouvert) | Implémentée, non validée sous Windows | A : `FolderTests`, `MediaFormatsTests` ; C : Explorateur |
-| Tri naturel comme l'Explorateur, ou par date de modification | Implémentée, non validée sous Windows | A : `NaturalSortTests` |
+| Tri naturel comme l'Explorateur, ou par date de modification | **Terminée et testée** | A : `NaturalSortTests` |
 | Ouverture immédiate du fichier sans attendre l'analyse du dossier ; flèches actives une fois l'analyse terminée | Implémentée, non validée sous Windows | A : `PlaylistTests` (logique) ; C |
 | Suivant / précédent, fin de liste sans effet, « Boucler le dossier » | Implémentée, non validée sous Windows | A : `PlaylistTests` (100 clips, n° 50 → 51 → 50) |
 | Suivi du dossier en direct ; fichier courant supprimé ailleurs → suivant et message discret | Implémentée, non validée sous Windows | A : `FolderTests`, `PlaylistTests` ; C |
-| Aléatoire sans répétition, « Précédent » fidèle à l'historique, retour à l'ordre du nom depuis le fichier courant | Implémentée, non validée sous Windows | A : `PlaylistTests` |
+| Aléatoire sans répétition, « Précédent » fidèle à l'historique, retour à l'ordre du nom depuis le fichier courant | **Terminée et testée** | A : `PlaylistTests` |
 | Boucle du clip (R), lecture automatique du suivant | Implémentée, non validée sous Windows | C |
 | Fusion des appuis rapides sur les flèches (seul le dernier fichier est ouvert) | Implémentée, non validée sous Windows | A : `PlaybackTests` (coalescence) ; C |
 | Préparation des voisins (métadonnées vidéo, décodage des photos) | Implémentée, non validée sous Windows | C (ressenti, chronos) |
@@ -34,25 +46,26 @@ Mis à jour le 15 décembre 2026. Les niveaux B et C n'ont pas encore été exé
 | Boutons Précédent, −10 s, Lecture/Pause, +10 s, Suivant, volume, temps, badge de vitesse, plein écran, paramètres | Implémentée, non validée sous Windows | B : captures ; C |
 | Raccourcis clavier (désactivés pendant la saisie) | Implémentée, non validée sous Windows | A : `ViewerLogicTests` (résolution) ; C |
 | Menu rapide (vitesse, boucle, aléatoire, suivant automatique, Cut) et panneau « Tous les réglages » | Implémentée, non validée sous Windows | C |
-| Réglages enregistrés (écriture regroupée), fichier corrompu → `.bak` et valeurs par défaut | Implémentée, non validée sous Windows | A : `SettingsTests` |
+| Réglages enregistrés (écriture regroupée), fichier corrompu → `.bak` et valeurs par défaut | **Terminée et testée** | A : `SettingsTests` |
 | Thème sombre (défaut) et clair | Implémentée, non validée sous Windows | C |
 
 ## Décodage et erreurs
 
 | Fonction | Statut | Tests |
 |---|---|---|
-| LibVLC initialisé une fois, en parallèle de l'affichage, lecteur réutilisé | Implémentée, non validée sous Windows | B : test de fumée ; C |
+| LibVLC initialisé une fois, en parallèle de l'affichage, lecteur réutilisé | Implémentée, non validée sous Windows (B réussi) | B : test de fumée ; C |
 | Décodage Auto (matériel) / Logiciel, « Réessayer en décodage logiciel » | Implémentée, non validée sous Windows | C |
 | Tolérance aux clips NVIDIA ShadowPlay | **À développer** | Réglages à déterminer sur 3 à 5 clips problématiques que tu fourniras (voir [DECODAGE.md](DECODAGE.md)) |
 | Message de fichier illisible, « Lecture interrompue à mm:ss », flèches toujours actives | Implémentée, non validée sous Windows | A : `ViewerLogicTests` (fin prématurée) ; C |
-| Dossier inaccessible, gestion globale des exceptions, journal (5 × 1 Mo), chemin écrit avant chaque ouverture | Implémentée, non validée sous Windows | A : `LoggerTests` ; B : journal du test de fumée |
+| Journal (5 × 1 Mo), chemin écrit avant chaque ouverture | **Terminée et testée** | A : `LoggerTests` ; B : journal du test de fumée |
+| Dossier inaccessible, gestion globale des exceptions | Implémentée, non validée sous Windows | C |
 | GIF animés (LibVLC, démultiplexeur FFmpeg, en boucle) ; GIF fixes affichés comme photos | Implémentée, non validée sous Windows | A : `GifInspectorTests` ; C |
 
 ## Photos
 
 | Fonction | Statut | Tests |
 |---|---|---|
-| JPG, PNG, BMP, GIF, TIFF par WIC ; orientation EXIF | Implémentée, non validée sous Windows | B : photo du test de fumée ; C |
+| JPG, PNG, BMP, GIF, TIFF par WIC ; orientation EXIF | Implémentée, non validée sous Windows (B réussi pour le PNG) | B : photo du test de fumée ; C |
 | WebP par WIC, sinon SkiaSharp | Implémentée, non validée sous Windows | C |
 | AVIF, HEIC par les extensions de Windows, sinon « Format non pris en charge sur cet ordinateur » | Implémentée, non validée sous Windows | C |
 | Ajustement, zoom 10–800 % centré sur le curseur, 100 %, double-clic, déplacement, rotation ±90° | Implémentée, non validée sous Windows | A : `ViewerLogicTests` (`ImageViewport`) ; C |
@@ -64,8 +77,8 @@ Mis à jour le 15 décembre 2026. Les niveaux B et C n'ont pas encore été exé
 |---|---|---|
 | Mode rapide (copie, image clé précédente, « début réel » affiché) | Implémentée, non validée sous Windows | A : `CutServiceTests` (contenu image par image, écart entre flux ≤ 40 ms, SHA-256 de l'original inchangé, clip abîmé) |
 | Mode précis (libx264 CRF 18 preset medium, ou h264_nvenc si accepté ; audio copié, toutes les pistes) | Implémentée, non validée sous Windows | A : `CutServiceTests` (libx264 ; NVENC non testable sans carte NVIDIA) |
-| Noms `_cut`, `_cut_2`… sans jamais écraser (`-n`, revérification avant renommage) | Implémentée, non validée sous Windows | A : `CutUnitTests`, `CutServiceTests` |
-| Vérification (flux vidéo, nombre de pistes audio, durée, décodage complet), temporaire supprimé en cas d'échec ou d'annulation | Implémentée, non validée sous Windows | A : `CutServiceTests` (échecs simulés, annulation) |
+| Noms `_cut`, `_cut_2`… sans jamais écraser (`-n`, revérification avant renommage) | **Terminée et testée** | A : `CutUnitTests`, `CutServiceTests` |
+| Vérification (flux vidéo, nombre de pistes audio, durée, décodage complet), temporaire supprimé en cas d'échec ou d'annulation | **Terminée et testée** | A : `CutServiceTests` (échecs simulés, annulation) |
 | Interface du Cut (frise à deux poignées, I/O, champs h:mm:ss.mmm, aperçu, progression, temps restant, annulation) | Implémentée, non validée sous Windows | C |
 | Proposition de suppression (« Non » par défaut), suppression définitive en 3 tentatives, messages | Implémentée, non validée sous Windows | A : `DeletionTests`, `CutServiceTests` (bout en bout avec suivi du dossier) ; C |
 | FFmpeg absent → Cut désactivé avec explication | Implémentée, non validée sous Windows | A : `CutServiceTests` |
@@ -74,11 +87,11 @@ Mis à jour le 15 décembre 2026. Les niveaux B et C n'ont pas encore été exé
 
 | Fonction | Statut | Tests |
 |---|---|---|
-| Arguments (espaces, accents, chemins longs, UNC), premier fichier si plusieurs | Implémentée, non validée sous Windows | B : chemin avec espaces et accents dans le test de fumée ; C |
-| Instance unique (canal nommé), fenêtre ramenée au premier plan | Implémentée, non validée sous Windows | B : seconde instance du test de fumée ; C |
-| Installateur Inno Setup par utilisateur (HKCU, menu Démarrer, désinstallation qui garde les réglages) | Implémentée, non validée sous Windows | A : `InstallerTests` (extensions déclarées) ; B : compilation ; C |
-| Version portable sans associations, sommes SHA-256, release sur étiquette `v*` | Implémentée, non validée sous Windows | B |
-| Performances (chronos au journal : ouverture → première image) | Implémentée, non validée sous Windows | Mesures à faire sous Windows (C) ; le test de fumée journalise un premier chrono |
+| Arguments (espaces, accents, chemins longs, UNC), premier fichier si plusieurs | Implémentée, non validée sous Windows (B réussi pour espaces et accents) | B : chemin avec espaces et accents dans le test de fumée ; C |
+| Instance unique (canal nommé), fenêtre ramenée au premier plan | Implémentée, non validée sous Windows (B réussi) | B : seconde instance du test de fumée ; C |
+| Installateur Inno Setup par utilisateur (HKCU, menu Démarrer, désinstallation qui garde les réglages) | Implémentée, non validée sous Windows (A et B réussis ; installation à tester) | A : `InstallerTests` (extensions déclarées) ; B : compilation ; C |
+| Version portable sans associations, sommes SHA-256, release sur étiquette `v*` | Implémentée, non validée sous Windows (archive et sommes produites ; release à vérifier au premier tag) | B |
+| Performances (chronos au journal : ouverture → première image) | Implémentée, non validée sous Windows (B : 51 ms, 1 240 ms à froid sur le runner) | Mesures à faire sur ton PC (C) |
 
 ## Hypothèses et interprétations
 

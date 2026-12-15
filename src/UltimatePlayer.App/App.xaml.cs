@@ -52,7 +52,7 @@ public partial class App : Application
             return;
         }
 
-        _logger.Info($"Démarrage d'UltimatePlayer {typeof(App).Assembly.GetName().Version} ({Environment.OSVersion}, {(Environment.Is64BitProcess ? "x64" : "x86")}).");
+        _logger.Info($"Démarrage d'UltimatePlayer {PlayerViewModel.GetDisplayVersion()} ({Environment.OSVersion}, {(Environment.Is64BitProcess ? "x64" : "x86")}).");
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;

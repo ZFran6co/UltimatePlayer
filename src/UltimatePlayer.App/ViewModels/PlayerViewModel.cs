@@ -116,7 +116,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
                 OnPropertyChanged(nameof(CanCut));
             }
         };
-        AppVersion = typeof(PlayerViewModel).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
+        AppVersion = GetDisplayVersion();
         FileAssociationStatus = FileAssociations.IsRegistered()
             ? "UltimatePlayer est enregistré auprès de Windows. Choisissez-le comme application par défaut dans les Paramètres."
             : "Version portable ou installation incomplète : l'association des fichiers passe par l'installateur.";
@@ -1320,6 +1320,16 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     {
         LoopClip = !LoopClip;
         ShowToast(LoopClip ? "Boucle du clip activée" : "Boucle du clip désactivée", 1.5);
+    }
+
+    /// <summary>Version lisible (celle de l'étiquette Git, sans l'empreinte du commit).</summary>
+    internal static string GetDisplayVersion()
+    {
+        var informational = typeof(PlayerViewModel).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion;
+        return string.IsNullOrEmpty(informational) ? "?" : informational.Split('+')[0];
     }
 
     private static DateTime SafeLastWrite(string path)

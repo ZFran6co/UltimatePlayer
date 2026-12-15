@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using UltimatePlayer.App.Infrastructure;
 using UltimatePlayer.App.Interop;
 using UltimatePlayer.App.ViewModels;
@@ -18,7 +19,7 @@ public partial class MainWindow : Window
 {
     private readonly PlayerViewModel _vm;
     private readonly SettingsService _settings;
-    private readonly PlayerOverlay _overlay;
+    private PlayerOverlay? _overlay;
     private bool _fullscreen;
     private WindowState _stateBeforeFullscreen = WindowState.Normal;
     private bool _closing;
@@ -31,7 +32,6 @@ public partial class MainWindow : Window
         DataContext = vm;
         RestorePlacement(settings.Current.Window);
 
-        _overlay = new PlayerOverlay(vm, this);
         VideoHost.HandleReady += (_, _) => _vm.AttachVideoOutput(VideoHost.VideoHandle);
         Root.SizeChanged += (_, e) =>
         {
@@ -67,12 +67,24 @@ public partial class MainWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // Le propriétaire doit être déjà affiché : la fenêtre des contrôles suit alors ses déplacements et sa réduction.
-        _overlay.Owner = this;
-        _overlay.Show();
-        AlignOverlay();
         _vm.SetViewportSize(Root.ActualWidth, Root.ActualHeight);
         Activate();
+
+        // Les contrôles sont créés juste après : la vidéo démarre sans attendre leur construction.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, CreateOverlay);
+    }
+
+    private void CreateOverlay()
+    {
+        if (_overlay is not null || _closing)
+        {
+            return;
+        }
+
+        // Le propriétaire doit être déjà affiché : la fenêtre des contrôles suit alors ses déplacements et sa réduction.
+        _overlay = new PlayerOverlay(_vm, this) { Owner = this };
+        _overlay.Show();
+        AlignOverlay();
     }
 
     private void OnStateChanged(object? sender, EventArgs e)
@@ -90,6 +102,11 @@ public partial class MainWindow : Window
     internal void AlignOverlay()
     {
         if (!IsLoaded || WindowState == WindowState.Minimized || PresentationSource.FromVisual(Root) is null)
+        {
+            return;
+        }
+
+        if (_overlay is null)
         {
             return;
         }
@@ -196,7 +213,7 @@ public partial class MainWindow : Window
             _settings.Update(s => s.Window = new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, maximized));
         }
 
-        _overlay.CloseForShutdown();
+        _overlay?.CloseForShutdown();
     }
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
