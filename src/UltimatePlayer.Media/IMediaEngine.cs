@@ -73,6 +73,9 @@ public interface IMediaEngine : IDisposable
     /// </summary>
     Task WhenIdleAsync();
 
+    /// <summary>Journalise les étapes internes d'une ouverture (journal des performances).</summary>
+    bool LogTimings { get; set; }
+
     /// <summary>Recommence le média courant depuis le début (boucle du clip).</summary>
     void Restart();
 

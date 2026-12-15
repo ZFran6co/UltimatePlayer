@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using LibVLCSharp.Shared;
 using VlcMedia = LibVLCSharp.Shared.Media;
@@ -47,6 +48,8 @@ public sealed class LibVlcEngine : IMediaEngine
     private long _lastPositionPostTicks;
     private int _vlcLogLines;
     private bool _initializeRequested;
+    private bool _logTimings;
+    private long _openTimestamp;
     private bool _disposed;
 
     public LibVlcEngine(SynchronizationContext uiContext, IAppLogger? logger = null)
@@ -71,6 +74,12 @@ public sealed class LibVlcEngine : IMediaEngine
     public TimeSpan Duration { get; private set; }
 
     public bool HasVideo { get; private set; }
+
+    public bool LogTimings
+    {
+        get => Volatile.Read(ref _logTimings);
+        set => Volatile.Write(ref _logTimings, value);
+    }
 
     public event EventHandler? PositionChanged;
 
@@ -167,7 +176,9 @@ public sealed class LibVlcEngine : IMediaEngine
             _media = media;
             try
             {
+                Volatile.Write(ref _openTimestamp, Stopwatch.GetTimestamp());
                 _player.Play(media);
+                TimingLog("lecture demandée à LibVLC");
                 _player.SetRate((float)options.Rate);
             }
             catch (Exception ex) when (ex is VLCException or InvalidOperationException)
@@ -393,12 +404,26 @@ public sealed class LibVlcEngine : IMediaEngine
             return;
         }
 
+        TimingLog("sortie vidéo créée");
         var generation = Volatile.Read(ref _generation);
         Post(generation, () =>
         {
             HasVideo = true;
             FirstFrame?.Invoke(this, EventArgs.Empty);
         });
+    }
+
+    /// <summary>Étape interne d'une ouverture, avec le temps écoulé depuis la demande faite à LibVLC.</summary>
+    private void TimingLog(string step)
+    {
+        if (!LogTimings)
+        {
+            return;
+        }
+
+        var started = Volatile.Read(ref _openTimestamp);
+        var elapsed = started == 0 ? TimeSpan.Zero : Stopwatch.GetElapsedTime(started);
+        _logger.Info($"Perf moteur : {step} (+{elapsed.TotalMilliseconds:0} ms, thread {Environment.CurrentManagedThreadId})");
     }
 
     private void OnNativeError(object? sender, EventArgs e)
@@ -423,6 +448,11 @@ public sealed class LibVlcEngine : IMediaEngine
 
             case VLCState.Playing:
                 var firstPlay = State == MediaState.Opening;
+                if (firstPlay)
+                {
+                    TimingLog("lecture démarrée (reçu sur le thread d'interface)");
+                }
+
                 SetState(MediaState.Playing);
                 if (firstPlay)
                 {

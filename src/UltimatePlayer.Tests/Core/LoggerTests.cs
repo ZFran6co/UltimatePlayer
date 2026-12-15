@@ -56,6 +56,22 @@ public class LoggerTests
         Assert.Contains("première image", logger.Lines[0], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Les_etapes_du_demarrage_sont_datees_depuis_le_lancement()
+    {
+        var logger = new MemoryLogger();
+        var started = DateTime.Now.AddMilliseconds(-1500);
+        var tracker = new PerformanceTracker(logger, () => started);
+        tracker.Milestone("fenêtre affichée");
+        Assert.Empty(logger.Lines);
+
+        tracker.Enabled = true;
+        tracker.Milestone("fenêtre affichée");
+        var line = Assert.Single(logger.Lines);
+        Assert.StartsWith("Perf étape : fenêtre affichée (", line, StringComparison.Ordinal);
+        Assert.Contains("ms depuis le lancement du processus", line, StringComparison.Ordinal);
+    }
+
     private sealed class MemoryLogger : IAppLogger
     {
         public List<string> Lines { get; } = [];

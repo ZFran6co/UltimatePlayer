@@ -28,6 +28,7 @@ public partial class App : Application
     private PlayerViewModel? _viewModel;
     private MainWindow? _window;
     private int _unexpectedErrors;
+    private UiStallMonitor? _stallMonitor;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -68,10 +69,13 @@ public partial class App : Application
         var dialogs = new DialogService();
         var ffmpeg = FfmpegTools.Locate(AppContext.BaseDirectory);
         _viewModel = new PlayerViewModel(_engine, _settings, _logger, perf, dialogs, ffmpeg);
+        _stallMonitor = new UiStallMonitor(Dispatcher, _logger, () => perf.Enabled);
         _window = new MainWindow(_viewModel, _settings);
+        perf.Milestone("fenêtre principale construite");
         dialogs.Owner = _window;
         MainWindow = _window;
         _window.Show();
+        perf.Milestone("fenêtre principale affichée");
 
         if (files.Count > 0)
         {
@@ -95,6 +99,7 @@ public partial class App : Application
         try
         {
             _viewModel?.Cut.CancelForShutdown();
+            _stallMonitor?.Dispose();
             _viewModel?.Dispose();
             _engine?.Dispose();
             _settings?.Flush();

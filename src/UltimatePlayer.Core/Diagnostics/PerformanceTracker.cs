@@ -58,7 +58,24 @@ public sealed class PerformanceTracker
         _currentLabel = null;
     }
 
-    /// <summary>Mesure libre (gel de l'interface, analyse du dossier…).</summary>
+    /// <summary>Étape du démarrage (fenêtre affichée, surface vidéo prête…), datée depuis le lancement du processus.</summary>
+    public void Milestone(string what)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        var message = $"Perf étape : {what}";
+        if (_processStartTime is not null)
+        {
+            message += $" ({(DateTime.Now - _processStartTime()).TotalMilliseconds:0} ms depuis le lancement du processus)";
+        }
+
+        _logger.Info(message);
+    }
+
+    /// <summary>Mesure libre (analyse du dossier…).</summary>
     public void Record(string what, TimeSpan duration)
     {
         if (Enabled)

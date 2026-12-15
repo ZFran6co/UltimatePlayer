@@ -102,7 +102,12 @@ Pour les mesures de temps : activer **Réglages, Diagnostic, Journal de performa
 
 ## Performances
 
-Reporter les chronos du journal :
+Activer Réglages, Diagnostic, **Journal de performance**, puis reporter les chronos du journal (bouton « Ouvrir le dossier du journal ») :
+
+- `Perf ouverture → première image : … ; depuis le lancement du processus : …` : le second chiffre, sur la première ouverture, donne le démarrage à froid.
+- `Perf étape : …` et `Perf moteur : …` : chronologie détaillée du démarrage (fenêtre, surface vidéo, LibVLC), utile si la cible n'est pas atteinte.
+- `Perf gel de l'interface : … ms` : écrit à chaque gel du thread d'interface de plus de 100 ms (aucune ligne = aucun gel).
+- Mémoire et processeur : Gestionnaire des tâches.
 
 | Mesure | Cible | Mesuré |
 |---|---|---|

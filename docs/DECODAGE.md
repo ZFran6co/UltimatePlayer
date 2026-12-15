@@ -57,4 +57,4 @@ Un fichier original n'est jamais modifié ni réencodé pour être lu.
 
 - Journal : `%LOCALAPPDATA%\UltimatePlayer\logs\UltimatePlayer.log` (5 fichiers de 1 Mo au plus). Le chemin de chaque fichier y est écrit **avant** son ouverture : après un plantage natif, la dernière ligne « Ouverture : » désigne le fichier fautif.
 - `ULTIMATEPLAYER_VLC_LOG=1` : messages de LibVLC dans le journal.
-- `ULTIMATEPLAYER_PERF_LOG=1` (ou Réglages, Diagnostic, Journal de performance) : chronos d'ouverture jusqu'à la première image.
+- `ULTIMATEPLAYER_PERF_LOG=1` (ou Réglages, Diagnostic, Journal de performance) : chronos d'ouverture jusqu'à la première image, étapes du démarrage (`Perf étape`), étapes internes de LibVLC (`Perf moteur`, avec le temps écoulé depuis la demande de lecture) et gels du thread d'interface de plus de 100 ms.

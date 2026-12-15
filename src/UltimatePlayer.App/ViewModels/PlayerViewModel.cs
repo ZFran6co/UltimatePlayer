@@ -91,6 +91,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         _hideDelaySeconds = s.ControlsHideDelaySeconds;
         _performanceLog = s.PerformanceLog;
         _perf.Enabled = s.PerformanceLog || PerfLogForced;
+        _engine.LogTimings = _perf.Enabled;
 
         _autoHide = new ControlsAutoHide(new DispatcherDelayTimer(), TimeSpan.FromSeconds(s.ControlsHideDelaySeconds));
         _autoHide.VisibilityChanged += (_, _) => ControlsVisible = _autoHide.IsVisible;
@@ -1321,6 +1322,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     partial void OnPerformanceLogChanged(bool value)
     {
         _perf.Enabled = value || PerfLogForced;
+        _engine.LogTimings = _perf.Enabled;
         _settings.Update(s => s.PerformanceLog = value);
     }
 
@@ -1330,6 +1332,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         LoopClip = !LoopClip;
         ShowToast(LoopClip ? "Boucle du clip activée" : "Boucle du clip désactivée", 1.5);
     }
+
+    /// <summary>Étape du démarrage, pour le journal des performances.</summary>
+    internal void PerfMilestone(string what) => _perf.Milestone(what);
 
     /// <summary>Version lisible (celle de l'étiquette Git, sans l'empreinte du commit).</summary>
     internal static string GetDisplayVersion()

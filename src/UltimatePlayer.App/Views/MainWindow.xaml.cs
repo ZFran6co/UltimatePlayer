@@ -34,7 +34,11 @@ public partial class MainWindow : Window
         DataContext = vm;
         RestorePlacement(settings.Current.Window);
 
-        VideoHost.HandleReady += (_, _) => _vm.AttachVideoOutput(VideoHost.VideoHandle);
+        VideoHost.HandleReady += (_, _) =>
+        {
+            _vm.PerfMilestone("surface vidéo prête");
+            _vm.AttachVideoOutput(VideoHost.VideoHandle);
+        };
         Root.SizeChanged += (_, e) =>
         {
             _vm.SetViewportSize(e.NewSize.Width, e.NewSize.Height);
@@ -69,6 +73,7 @@ public partial class MainWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _vm.PerfMilestone("fenêtre chargée");
         _vm.SetViewportSize(Root.ActualWidth, Root.ActualHeight);
         Activate();
 
@@ -111,6 +116,7 @@ public partial class MainWindow : Window
         _overlay = new PlayerOverlay(_vm, this) { Owner = this };
         _overlay.Show();
         AlignOverlay();
+        _vm.PerfMilestone("contrôles affichés");
     }
 
     private void OnStateChanged(object? sender, EventArgs e)
