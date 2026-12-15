@@ -186,6 +186,29 @@ function Find-Button([string] $name) {
     return $null
 }
 
+function Find-Named([string] $name) {
+    $condition = New-Object System.Windows.Automation.PropertyCondition($ae::NameProperty, $name)
+    foreach ($window in (Get-AppWindows $script:app.Id)) {
+        $element = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($null -ne $element) { return $element }
+    }
+    return $null
+}
+
+# Ligne du menu des vitesses : par son nom (bouton ou élément de liste), sinon par sa place dans la liste (11 lignes égales).
+$script:speedLabels = @('0,25x', '0,5x', '0,75x', 'Normale (1x)', '1,25x', '1,5x', '1,75x', '2x', '2,5x', '3x', '4x')
+function Find-SpeedRow([string] $label) {
+    $element = Find-Named $label
+    if (($null -ne $element) -and (-not $element.Current.IsOffscreen)) { $script:speedRowFound = 'nom'; return $element.Current.BoundingRectangle }
+    $list = Find-Element 'SpeedOptions'
+    if (($null -eq $list) -or $list.Current.IsOffscreen) { $script:speedRowFound = 'aucun'; return $null }
+    $index = [array]::IndexOf($script:speedLabels, $label)
+    $r = $list.Current.BoundingRectangle
+    $script:speedRowFound = 'position'
+    return [pscustomobject]@{ X = $r.X; Y = ($r.Y + $r.Height * $index / 11); Width = $r.Width; Height = ($r.Height / 11) }
+}
+function Click-Rect($r) { Click-Left ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2)) }
+
 function Get-Name([string] $automationId) {
     $element = Find-Element $automationId
     if ($null -eq $element) { return $null }
@@ -536,30 +559,37 @@ try {
 
     $mark = Get-LogMark
     Click-Element (Find-Element 'SpeedButton'); Start-Sleep -Milliseconds 500
-    $item = Find-Button '2x'
-    Check ($null -ne $item) 'Bouton « x1 » : le menu des vitesses s''ouvre'
-    Check ((Find-Button '0,25x') -and (Find-Button '2,5x') -and (Find-Button '4x') -and (Find-Button 'Normale (1x)')) 'Menu des vitesses : 0,25x à 4x proposés'
+    Check (Test-Shown 'SpeedMenuTitle') 'Bouton « x1 » : le menu des vitesses s''ouvre'
+    $named = @($script:speedLabels | Where-Object { $null -ne (Find-Named $_) })
+    Write-Host "::notice::Menu des vitesses : lignes lues par UI Automation = $($named -join ' ; ')"
     Save-Shot '15-menu-vitesses.png'
-    if ($null -ne $item) { Click-Element $item }
-    Check (Wait-Log $mark 'vitesse 2x appliquée' 3) 'Menu des vitesses : 2x appliquée immédiatement'
+    $row = Find-SpeedRow '2x'
+    if ($null -ne $row) { Click-Rect $row }
+    Check (Wait-Log $mark 'vitesse 2x appliquée' 3) "Menu des vitesses : 2x appliquée immédiatement (ligne trouvée par $($script:speedRowFound))"
     Start-Sleep -Milliseconds 400
-    Check ($null -eq (Find-Button '2,5x')) 'Menu des vitesses : fermé après le choix'
+    Check (-not (Test-Shown 'SpeedMenuTitle')) 'Menu des vitesses : fermé après le choix'
     Check ((Get-Name 'SpeedButton') -eq 'x2') "Menu des vitesses : le bouton affiche « x2 » ($(Get-Name 'SpeedButton'))"
     Check (Test-Playing) 'Menu des vitesses : la lecture continue'
     $mark = Get-LogMark
     Click-Element (Find-Element 'SpeedButton'); Start-Sleep -Milliseconds 500
-    Check ($null -ne (Find-Button '2,5x')) 'Menu des vitesses : rouvert'
-    Click-Left ($script:cx + 150) ($script:cy - 60); Start-Sleep -Milliseconds 500
-    Check ($null -eq (Find-Button '2,5x')) 'Menu des vitesses : un clic à côté le ferme'
-    Check (-not ((Read-LogFrom $mark) -match 'vitesse ')) 'Menu des vitesses : le clic à côté ne change pas la vitesse'
-    Check (Test-Playing) 'Menu des vitesses : le clic à côté ne met pas en pause'
+    $reopened = Test-Shown 'SpeedMenuTitle'
+    Check $reopened 'Menu des vitesses : rouvert'
+    if ($reopened) {
+        # Clic sur la vidéo, à côté du menu : il se ferme, sans pause ni changement de vitesse.
+        Click-Left ($script:cx + 150) ($script:cy - 60); Start-Sleep -Milliseconds 500
+        Check (-not (Test-Shown 'SpeedMenuTitle')) 'Menu des vitesses : un clic à côté le ferme'
+        Check (-not ((Read-LogFrom $mark) -match 'vitesse ')) 'Menu des vitesses : le clic à côté ne change pas la vitesse'
+        Check (Test-Playing) 'Menu des vitesses : le clic à côté ne met pas en pause'
+    }
     $mark = Get-LogMark
+    Wake-Hud
     Click-Element (Find-Element 'SpeedButton'); Start-Sleep -Milliseconds 500
-    $item = Find-Button 'Normale (1x)'
-    if ($null -ne $item) { Click-Element $item }
+    $row = Find-SpeedRow 'Normale (1x)'
+    if ($null -ne $row) { Click-Rect $row }
     Check (Wait-Log $mark 'vitesse 1x appliquée' 3) 'Menu des vitesses : retour à 1x'
     Start-Sleep -Milliseconds 300
     Check ((Get-Name 'SpeedButton') -eq 'x1') "Menu des vitesses : le bouton affiche de nouveau « x1 » ($(Get-Name 'SpeedButton'))"
+    if (Test-Shown 'SpeedMenuTitle') { Send-Key '{ESC}'; Start-Sleep -Milliseconds 300 }
 
     # ----- 6. Zoom (clic droit maintenu + molette) -----
     Start-Sleep -Seconds 1

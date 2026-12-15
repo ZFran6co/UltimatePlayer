@@ -129,8 +129,10 @@
         </StackPanel>
       </Border>
 
-      <!-- Mini-carte du zoom : image entière et zone visible ; clic ou glissement pour se déplacer. -->
-      <Border x:Name="MiniMap" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,108" Padding="6,6,6,4"
+      <!-- Mini-carte du zoom : image entière et zone visible ; clic ou glissement pour se déplacer.
+           Placée au-dessus de la barre du bas (136 unités avec la barre de progression) et à gauche de la flèche « suivant »,
+           pour qu'aucun contrôle ne la recouvre. -->
+      <Border x:Name="MiniMap" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,84,148" Padding="6,6,6,4"
               Background="#B3141416" CornerRadius="8"
               Visibility="{Binding IsVideoZoomed, Converter={StaticResource BoolToVisibility}}">
         <StackPanel>
@@ -478,8 +480,8 @@
       <Border x:Name="SpeedMenu" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,64" Width="200" Padding="6"
               Visibility="{Binding IsSpeedMenuOpen, Converter={StaticResource BoolToVisibility}}">
         <StackPanel>
-          <TextBlock Text="Vitesse de lecture" Style="{StaticResource Text.Caption}" Margin="14,6,14,6" />
-          <ItemsControl ItemsSource="{Binding SpeedOptions}">
+          <TextBlock Text="Vitesse de lecture" Style="{StaticResource Text.Caption}" Margin="14,6,14,6" AutomationProperties.AutomationId="SpeedMenuTitle" />
+          <ItemsControl ItemsSource="{Binding SpeedOptions}" AutomationProperties.AutomationId="SpeedOptions">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:SpeedOption}">
                 <Button Style="{StaticResource MenuRowButton}" Padding="14,6" AutomationProperties.Name="{Binding Label}"

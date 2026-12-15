@@ -12,4 +12,7 @@ public sealed partial class SpeedOption(double value) : ObservableObject
 
     [ObservableProperty]
     private bool _isSelected;
+
+    /// <summary>Nom lu par les lecteurs d'écran et UI Automation pour la ligne du menu (« 2x »).</summary>
+    public override string ToString() => Label;
 }
