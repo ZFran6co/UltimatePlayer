@@ -2,12 +2,12 @@
 
 Règle du cahier des charges : une fonction est **terminée et testée** quand ses tests de tous les niveaux requis ont réussi ; **implémentée, non validée sous Windows** quand seul le niveau A a réussi ; **à développer** sinon.
 
-- **Niveau A** : tests xUnit de `Core`. **265/265 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
+- **Niveau A** : tests xUnit de `Core`. **269/269 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
 - **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.10.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). Release `v0.1.0` publiée par la CI (passage 12) : installateur, archive portable et `SHA256SUMS.txt`, notes tirées de `CHANGELOG.md`.
-- **Niveau B, test d'interface** (v0.2, `build/ui-test.ps1`) : l'application publiée est pilotée par UI Automation et de vrais clics de souris sur le runner Windows. **65 vérifications sur 65 réussies** au passage 18, dont 15 pour le zoom ; détail plus bas.
+- **Niveau B, test d'interface** (`build/ui-test.ps1`) : l'application publiée est pilotée par UI Automation et de vrais clics de souris sur le runner Windows. **136 vérifications sur 136 réussies** au passage 6 du dépôt public (version 0.3) ; détail plus bas.
 - **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md). **Pas encore exécuté.**
 
-Mis à jour le 15 décembre 2026 : version 0.2, lot 1, après le 15ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
+Mis à jour le 15 décembre 2026 : version 0.3, après le 6ᵉ passage de la CI du dépôt public. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
 
 ### Test de fumée (niveau B) du 15 décembre 2026
 
@@ -37,6 +37,22 @@ Enseignements des passages 2 à 10, appliqués dans le code :
 - Jusqu'au passage 7, la « première image » d'une vidéo était comptée au démarrage de la lecture, environ 300 ms trop tôt. Elle correspond désormais à la création de la sortie vidéo ; seul un son se mesure au démarrage de la lecture.
 - Afficher la fenêtre des contrôles pendant que LibVLC crée sa sortie vidéo a figé l'interface jusqu'à 17,6 s (passage 9). L'ordre est désormais fixe : contrôles affichés, puis surface vidéo confiée à LibVLC.
 - Un test reposant sur de vrais délais a échoué une fois sur le runner chargé (passage 3). Il est maintenant piloté par une minuterie manuelle.
+
+## Version 0.3 (vitesse, plein écran, zoom)
+
+| Demande | Statut | Cause trouvée / réalisation | Tests |
+|---|---|---|---|
+| Retour de x2 à x1 sans retour en arrière ni artefact | Corrigée, A et B réussis ; **C indispensable** (son) | La v0.2 se repositionnait sur la position rapportée par LibVLC, en retard sur l'image affichée (rafraîchie toutes les 250 ms, moins ce qui est en mémoire) : recul et redécodage. La position n'est plus jamais touchée ; seule la piste audio est relancée ([DECODAGE.md](DECODAGE.md#changement-de-vitesse)). Contrepartie : court silence après chaque changement | B : 5 maintiens de suite, 2x puis 1x à chaque fois, aucun rechargement, **aucun repositionnement** (journal), temps écoulé toujours croissant (6, 10, 13, 17, 20 s : 17 s de vidéo en 11,9 s) ; vitesses 2 / 1 / 1,5 / 3 / 1 au clavier, son relancé sans repositionnement. Le runner n'a pas de carte son |
+| Barre de fenêtre en plein écran | Implémentée, B réussi ; C à faire (aspect, ressenti) | Barre superposée en haut de la fenêtre des contrôles, affichée quand la souris touche le haut de l'écran (bord de l'écran lu dans Windows), masquée 1,2 s après que la souris s'en éloigne ; jamais en mode fenêtré | B : cachée au départ, affichée en haut avec le nom du clip, plein écran conservé, lecture continue, disparition ; Réduire → réduite, restaurée en plein écran, lecture continue ; Quitter le plein écran → taille d'origine ; Fermer → sortie normale (code 0) |
+| Barre du bas : « x1 » + roue dentée à gauche, plein écran à droite, menu des vitesses | Implémentée, A et B réussis ; C à faire (aspect) | Le bouton affiche la vitesse effective (`Speed`), le menu utilise la même commande que les réglages et le clavier ; 2,5x ajoutée ; clic à côté → fermeture sans pause | A : `PlaybackTests` (liste, libellés) ; B : position des boutons, ouverture au clic, 11 vitesses présentes, 2x appliquée et menu fermé, bouton « x2 », clic à côté → fermé sans pause ni changement, retour à 1x |
+| Zoom sans bandes noires, bords, vidéos verticales | Corrigée, A et B réussis ; C à faire (qualité, ressenti) | Modèle de galerie (`VideoZoom`) : l'image agrandie remplit la zone dans chaque sens où elle déborde, sinon elle est centrée ; le recadrage demandé à LibVLC a exactement la forme de la zone occupée (aucune déformation) ; recalculé au changement de taille de la fenêtre | A : `VideoZoomTests` (15 cas : ancrage, sans bandes en 16:10, vidéo verticale, pixels non carrés, quatre bords, changement de taille) ; B : à 150 %, recadrage 854×566 pour 853×565 attendus et **bande noire de 100 % remplie d'image** (0 % → 100 % de pixels d'image) ; à 200 %, arrêt aux quatre bords sans bande ; plein écran 854×640 ; vidéo verticale 360×428 |
+| Mini-carte | Implémentée, B réussi ; C à faire (aspect) | Miniature prise par LibVLC au début du zoom (avant le recadrage, fichier temporaire supprimé aussitôt), rectangle de la zone visible, clic (déplacement animé), glisser, bouton « 100 % » ; placée au-dessus de la barre du bas | B : affichée au-dessus de 100 %, miniature prise, clic en bas à droite et en haut à gauche, glisser vers le centre, lecture et vitesse inchangées, bouton « 100 % », absente à 100 % et au clip suivant, présente en plein écran |
+
+**Test d'interface (niveau B), version 0.3** : 136 vérifications réussies au passage 6. Les passages 2 à 5 ont servi à corriger le test et l'application :
+
+- La barre du bas (barre de progression de 44 unités comprise) recouvrait le bas de la mini-carte : son bouton « 100 % » ne recevait pas les clics quand les contrôles étaient affichés. Corrigé dans l'application (mini-carte remontée et décalée de la flèche « suivant »).
+- Les lignes du menu des vitesses n'étaient pas lisibles par UI Automation (ni par un lecteur d'écran) : elles portent désormais leur libellé.
+- Sur le runner, l'écran (1024 px) est plus étroit que la fenêtre par défaut (1280 px, centrée), qui déborde donc à gauche : le test la ramène dans l'écran avant de cliquer. Sur un écran plus large, la question ne se pose pas.
 
 ## Version 0.2 — lot 1 (demande du 15 décembre 2026)
 

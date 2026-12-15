@@ -2,6 +2,32 @@
 
 Les notes de chaque release GitHub sont tirées de ce fichier (section dont le titre commence par l'étiquette).
 
+## v0.3.0 — 15 décembre 2026
+
+Corrections de lecture, barre de fenêtre en plein écran, nouvelle barre du bas et zoom revu. La mise à jour depuis le dépôt n'est toujours pas incluse. Les réglages existants sont conservés.
+
+**Corrections**
+
+- **Retour de x2 à x1 : petit retour en arrière, boucle et artefacts.** Cause, trouvée dans le code de LibVLC 3 : la correction de la v0.2 repositionnait la lecture sur la position rapportée par LibVLC, qui est en retard sur l'image affichée (elle n'est rafraîchie que toutes les 250 ms et retranche ce qui est en mémoire). La lecture reculait donc à chaque changement de vitesse, et la recherche redécodait depuis l'image clé précédente. Désormais, la position n'est plus jamais touchée : seule la piste audio est relancée pour jeter le son préparé à l'ancienne vitesse. Contrepartie : un court silence après chaque changement, à juger à l'oreille (détails dans `docs/DECODAGE.md`).
+- **Zoom : bandes noires conservées.** La partie visible gardait les proportions de la vidéo, donc les bandes de l'image ajustée. L'image agrandie remplit maintenant toute la zone dans chaque sens où elle la dépasse, sans déformation, pour les vidéos horizontales comme verticales, et le déplacement s'arrête exactement aux bords de l'image.
+- Le zoom est recalculé quand la fenêtre change de taille ou passe en plein écran.
+
+**Nouveautés**
+
+- **Plein écran** : la souris tout en haut de l'écran fait apparaître une barre par-dessus la vidéo, avec le nom du clip, Réduire, Quitter le plein écran et Fermer. Elle disparaît peu après, sans interrompre la lecture ni changer la taille de la vidéo.
+- **Barre du bas** : à gauche, un bouton « x1 » qui affiche la vitesse réellement appliquée, et la roue dentée juste à côté ; à droite, le plein écran. Le bouton ouvre un petit menu des vitesses (0,25x à 4x, avec 2,5x en plus), la vitesse en cours cochée ; le choix s'applique aussitôt. Un clic à côté ferme le menu sans mettre en pause.
+- **Mini-carte du zoom** : en bas à droite au-dessus de 100 %, l'image entière en miniature et un rectangle bleu pour la partie visible, qui suit en direct. Clic pour y aller (déplacement en douceur), glisser le rectangle, bouton « 100 % » pour revenir à l'image entière.
+
+**Validé**
+
+- 269 tests automatiques, sous Linux et dans la CI Windows.
+- Test d'interface Windows (UI Automation, vrais clics) : 136 vérifications réussies. Notamment : cinq maintiens du clic de suite sans aucun repositionnement ni rechargement, le temps écoulé avançant à chaque fois ; vitesses au clavier et par le menu ; barre plein écran (affichage, Réduire puis restauration, Quitter le plein écran, Fermer) ; zoom à 150 % qui remplit la bande noire de 100 %, arrêt aux quatre bords à 200 %, mini-carte (clic, glisser, bouton 100 %), vidéo verticale, retour à 100 % au clip suivant.
+- Ce test a révélé que la barre du bas recouvrait le bouton « 100 % » de la mini-carte : corrigé.
+
+**À vérifier par toi**
+
+- Le son au retour de x2 à x1 (court silence attendu, la CI n'a pas de carte son), l'aspect de la barre plein écran, de la mini-carte et de la barre du bas : tests 8 à 11 de `docs/TESTS_MANUELS.md`.
+
 ## v0.2.0 — 15 décembre 2026
 
 Corrections et améliorations demandées après les essais de la v0.1.0. La mise à jour depuis le dépôt (lot 2) n'est pas encore incluse : elle attend des choix sur le dépôt, voir `docs/STATUT.md`.
