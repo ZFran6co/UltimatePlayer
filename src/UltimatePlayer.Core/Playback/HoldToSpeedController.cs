@@ -15,16 +15,38 @@ public enum HoldState
     Holding,
 
     /// <summary>
-    /// Appui long sans effet (lecture en pause, vitesse déjà ≥ 2x, ou second clic d'un double-clic) :
-    /// le relâchement ne fait rien.
+    /// Appui long sans effet (lecture en pause, vitesse déjà ≥ 2x, second clic d'un double-clic,
+    /// ou glissement qui a déjà changé de fichier) : le relâchement ne fait rien.
     /// </summary>
     Consumed,
+
+    /// <summary>
+    /// La souris a bougé de façon significative avant le 2x : ce n'est ni un clic ni un maintien.
+    /// Un glissement assez horizontal change de fichier ; le relâchement ne fait rien.
+    /// </summary>
+    Dragging,
+}
+
+/// <summary>Sens d'un glissement horizontal sur la vidéo.</summary>
+public enum SwipeDirection
+{
+    /// <summary>Glissement vers la gauche : fichier précédent.</summary>
+    Previous,
+
+    /// <summary>Glissement vers la droite : fichier suivant.</summary>
+    Next,
 }
 
 /// <summary>
 /// Maintien du clic gauche sur la vidéo : passage en 2x après 250 ms d'appui continu,
 /// retour exact à la vitesse précédente au relâchement. Un appui plus court est un clic (lecture/pause),
 /// un double-clic bascule le plein écran et ses deux clics s'annulent côté pause.
+/// <para>
+/// Glissement : si la souris s'éloigne de plus de <see cref="DragTolerance"/> avant le 2x, l'appui devient un geste
+/// (ni pause, ni 2x). Dès que le déplacement horizontal atteint <see cref="SwipeDistance"/> en restant nettement
+/// horizontal, le fichier suivant (vers la droite) ou précédent (vers la gauche) est demandé, une seule fois par appui.
+/// Un maintien immobile qui a déjà déclenché le 2x reste un 2x jusqu'au relâchement.
+/// </para>
 /// <para>
 /// La vue transmet seulement l'appui, le relâchement et l'annulation (perte de capture ou de focus,
 /// fenêtre réduite, bascule du plein écran, erreur de lecture, touche Échap).
@@ -35,9 +57,21 @@ public sealed class HoldToSpeedController
 {
     public static readonly TimeSpan DefaultHoldDelay = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>Déplacement (en unités d'interface) au-delà duquel l'appui n'est plus un clic ni un maintien.</summary>
+    public const double DragTolerance = 10;
+
+    /// <summary>Déplacement horizontal qui déclenche le changement de fichier.</summary>
+    public const double SwipeDistance = 80;
+
+    /// <summary>Le déplacement horizontal doit valoir au moins ce multiple du déplacement vertical.</summary>
+    public const double SwipeDominance = 1.5;
+
     private readonly IPlaybackSpeedTarget _target;
     private readonly IDelayTimer _timer;
     private double _speedToRestore;
+    private double _originX;
+    private double _originY;
+    private bool _swipeAllowed;
 
     public HoldToSpeedController(IPlaybackSpeedTarget target, IDelayTimer timer, TimeSpan? holdDelay = null)
     {
@@ -68,9 +102,15 @@ public sealed class HoldToSpeedController
     /// <summary>Le 2x se termine : masquer l'indicateur.</summary>
     public event EventHandler? BoostEnded;
 
+    /// <summary>Glissement horizontal reconnu : changer de fichier (une fois par appui).</summary>
+    public event EventHandler<SwipeDirection>? Swiped;
+
     /// <summary>Appui du bouton gauche sur la zone vidéo (après capture de la souris par la vue).</summary>
     /// <param name="clickCount">Nombre de clics rapprochés donné par le système (2 pour un double-clic).</param>
-    public void Press(int clickCount = 1)
+    /// <param name="x">Position horizontale de l'appui (unités d'interface).</param>
+    /// <param name="y">Position verticale de l'appui.</param>
+    /// <param name="allowSwipe">Faux pour ignorer les déplacements (comportement clic / maintien seul).</param>
+    public void Press(int clickCount = 1, double x = 0, double y = 0, bool allowSwipe = true)
     {
         if (State != HoldState.Idle)
         {
@@ -88,8 +128,39 @@ public sealed class HoldToSpeedController
             return;
         }
 
+        _originX = x;
+        _originY = y;
+        _swipeAllowed = allowSwipe;
         State = HoldState.Pressed;
         _timer.Start(HoldDelay, OnHoldDelayElapsed);
+    }
+
+    /// <summary>Déplacement de la souris pendant l'appui (la vue a capturé la souris).</summary>
+    public void Move(double x, double y)
+    {
+        if (!_swipeAllowed || State is not (HoldState.Pressed or HoldState.Dragging))
+        {
+            return; // Maintien 2x en cours, appui consommé ou glissement déjà traité : rien.
+        }
+
+        var dx = x - _originX;
+        var dy = y - _originY;
+        if (State == HoldState.Pressed)
+        {
+            if ((dx * dx) + (dy * dy) <= DragTolerance * DragTolerance)
+            {
+                return; // Tremblement de la main : c'est encore un clic ou un maintien.
+            }
+
+            _timer.Stop(); // Plus de 2x pour cet appui.
+            State = HoldState.Dragging;
+        }
+
+        if (Math.Abs(dx) >= SwipeDistance && Math.Abs(dx) >= SwipeDominance * Math.Abs(dy))
+        {
+            State = HoldState.Consumed; // Une seule navigation par geste.
+            Swiped?.Invoke(this, dx > 0 ? SwipeDirection.Next : SwipeDirection.Previous);
+        }
     }
 
     /// <summary>Relâchement du bouton gauche (reçu même hors de la fenêtre grâce à la capture).</summary>
@@ -108,6 +179,7 @@ public sealed class HoldToSpeedController
                 break;
 
             case HoldState.Consumed:
+            case HoldState.Dragging:
                 State = HoldState.Idle;
                 break;
         }
@@ -132,6 +204,7 @@ public sealed class HoldToSpeedController
                 break;
 
             case HoldState.Consumed:
+            case HoldState.Dragging:
                 State = HoldState.Idle;
                 break;
         }

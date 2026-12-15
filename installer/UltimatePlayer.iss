@@ -1,4 +1,4 @@
-﻿; Installateur UltimatePlayer (Inno Setup 6).
+﻿; Installateur Ultimate Player (Inno Setup 6).
 ; Installation par utilisateur, sans droits administrateur, dans %LOCALAPPDATA%\Programs\UltimatePlayer.
 ; Compilation : iscc /DAppVersion=1.2.3 /DPublishDir=<dossier publié> /DOutputDir=<sortie> installer\UltimatePlayer.iss
 
@@ -17,13 +17,13 @@
 
 [Setup]
 AppId={{6F1D3C2A-8B4E-4F7A-9C21-5D0E8A7B3F64}
-AppName=UltimatePlayer
+AppName=Ultimate Player
 AppVersion={#AppVersion}
-AppVerName=UltimatePlayer {#AppVersion}
+AppVerName=Ultimate Player {#AppVersion}
 AppPublisher=Ultimate Player
 VersionInfoVersion={#NumericVersion}
 DefaultDirName={autopf}\UltimatePlayer
-DefaultGroupName=UltimatePlayer
+DefaultGroupName=Ultimate Player
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
@@ -32,7 +32,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 ChangesAssociations=yes
 UninstallDisplayIcon={app}\UltimatePlayer.exe
-UninstallDisplayName=UltimatePlayer
+UninstallDisplayName=Ultimate Player
 SetupIconFile=..\src\UltimatePlayer.App\Assets\UltimatePlayer.ico
 OutputDir={#OutputDir}
 OutputBaseFilename=UltimatePlayer-Setup-{#AppVersion}
@@ -51,48 +51,63 @@ Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDesc
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; Raccourcis de la version 0.1 (nommés « UltimatePlayer »), remplacés par « Ultimate Player ».
+Type: files; Name: "{autoprograms}\UltimatePlayer.lnk"
+Type: files; Name: "{autodesktop}\UltimatePlayer.lnk"
+
 [Icons]
-Name: "{autoprograms}\UltimatePlayer"; Filename: "{app}\UltimatePlayer.exe"
-Name: "{autodesktop}\UltimatePlayer"; Filename: "{app}\UltimatePlayer.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Ultimate Player"; Filename: "{app}\UltimatePlayer.exe"
+Name: "{autodesktop}\Ultimate Player"; Filename: "{app}\UltimatePlayer.exe"; Tasks: desktopicon
 
 [Registry]
-; Toutes les clés sont dans HKCU (HKA en installation par utilisateur). Windows interdit à une application de se
-; déclarer lecteur par défaut : l'utilisateur choisit UltimatePlayer dans Paramètres > Applications par défaut.
+; Toutes les clés sont dans HKCU (HKA en installation par utilisateur). Mêmes valeurs que FileAssociationPlan.Build
+; (src/UltimatePlayer.Core/Media/FileAssociationPlan.cs), vérifié par InstallerTests. Le choix par défaut (clé protégée
+; par Windows) n'est jamais écrit : l'utilisateur le confirme dans Paramètres > Applications par défaut.
 ; ----- ProgID (un par catégorie) -----
-Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Video"; ValueType: string; ValueName: ""; ValueData: "Vidéo (UltimatePlayer)"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Video"; ValueType: string; ValueName: ""; ValueData: "Vidéo (Ultimate Player)"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Video\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"",0"
-Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Video\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "UltimatePlayer"
+Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Video\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Ultimate Player"
 Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Video\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"" ""%1"""
-Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Animation"; ValueType: string; ValueName: ""; ValueData: "Animation GIF (UltimatePlayer)"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Animation"; ValueType: string; ValueName: ""; ValueData: "Animation GIF (Ultimate Player)"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Animation\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"",0"
-Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Animation\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "UltimatePlayer"
+Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Animation\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Ultimate Player"
 Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Animation\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"" ""%1"""
-Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Audio"; ValueType: string; ValueName: ""; ValueData: "Audio (UltimatePlayer)"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Audio"; ValueType: string; ValueName: ""; ValueData: "Audio (Ultimate Player)"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Audio\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"",0"
-Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Audio\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "UltimatePlayer"
+Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Audio\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Ultimate Player"
 Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Audio\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"" ""%1"""
-Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Image"; ValueType: string; ValueName: ""; ValueData: "Image (UltimatePlayer)"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Image"; ValueType: string; ValueName: ""; ValueData: "Image (Ultimate Player)"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Image\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"",0"
-Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Image\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "UltimatePlayer"
+Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Image\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Ultimate Player"
 Root: HKA; Subkey: "Software\Classes\UltimatePlayer.Image\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"" ""%1"""
 
 ; ----- Application (liste « Ouvrir avec ») -----
-Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "UltimatePlayer"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Ultimate Player"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\UltimatePlayer.exe"" ""%1"""
 
 ; ----- Capabilities + RegisteredApplications (Paramètres > Applications par défaut) -----
 Root: HKA; Subkey: "Software\UltimatePlayer"; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "UltimatePlayer"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Ultimate Player"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Lecteur vidéo, audio et photo rapide pour un usage personnel."
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "UltimatePlayer"; ValueData: "Software\UltimatePlayer\Capabilities"; Flags: uninsdeletevalue
 
 ; ----- Extensions : « Ouvrir avec », types pris en charge, Capabilities -----
+Root: HKA; Subkey: "Software\Classes\.3gp\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".3gp"; ValueData: ""
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".3gp"; ValueData: "UltimatePlayer.Video"
+Root: HKA; Subkey: "Software\Classes\.asf\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".asf"; ValueData: ""
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".asf"; ValueData: "UltimatePlayer.Video"
 Root: HKA; Subkey: "Software\Classes\.avi\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".avi"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avi"; ValueData: "UltimatePlayer.Video"
 Root: HKA; Subkey: "Software\Classes\.flv\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".flv"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".flv"; ValueData: "UltimatePlayer.Video"
+Root: HKA; Subkey: "Software\Classes\.m2ts\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".m2ts"; ValueData: ""
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m2ts"; ValueData: "UltimatePlayer.Video"
 Root: HKA; Subkey: "Software\Classes\.m4v\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".m4v"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".m4v"; ValueData: "UltimatePlayer.Video"
@@ -111,9 +126,18 @@ Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; Valu
 Root: HKA; Subkey: "Software\Classes\.mpg\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".mpg"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mpg"; ValueData: "UltimatePlayer.Video"
+Root: HKA; Subkey: "Software\Classes\.mts\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".mts"; ValueData: ""
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mts"; ValueData: "UltimatePlayer.Video"
+Root: HKA; Subkey: "Software\Classes\.ogv\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".ogv"; ValueData: ""
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ogv"; ValueData: "UltimatePlayer.Video"
 Root: HKA; Subkey: "Software\Classes\.ts\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".ts"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ts"; ValueData: "UltimatePlayer.Video"
+Root: HKA; Subkey: "Software\Classes\.vob\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".vob"; ValueData: ""
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".vob"; ValueData: "UltimatePlayer.Video"
 Root: HKA; Subkey: "Software\Classes\.webm\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Video"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".webm"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webm"; ValueData: "UltimatePlayer.Video"
@@ -147,15 +171,9 @@ Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; Valu
 Root: HKA; Subkey: "Software\Classes\.wma\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Audio"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".wma"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wma"; ValueData: "UltimatePlayer.Audio"
-Root: HKA; Subkey: "Software\Classes\.avif\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Image"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".avif"; ValueData: ""
-Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".avif"; ValueData: "UltimatePlayer.Image"
 Root: HKA; Subkey: "Software\Classes\.bmp\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Image"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".bmp"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".bmp"; ValueData: "UltimatePlayer.Image"
-Root: HKA; Subkey: "Software\Classes\.heic\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Image"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".heic"; ValueData: ""
-Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".heic"; ValueData: "UltimatePlayer.Image"
 Root: HKA; Subkey: "Software\Classes\.jpeg\OpenWithProgids"; ValueType: string; ValueName: "UltimatePlayer.Image"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".jpeg"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".jpeg"; ValueData: "UltimatePlayer.Image"
@@ -175,7 +193,16 @@ Root: HKA; Subkey: "Software\Classes\.webp\OpenWithProgids"; ValueType: string; 
 Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: string; ValueName: ".webp"; ValueData: ""
 Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: string; ValueName: ".webp"; ValueData: "UltimatePlayer.Image"
 
+; ----- HEIC et AVIF : associés par l'application seulement si le codec Windows est installé (bouton des réglages). -----
+; Nettoyage des valeurs écrites par la version 0.1 (elles les déclaraient sans condition).
+Root: HKA; Subkey: "Software\Classes\.avif\OpenWithProgids"; ValueType: none; ValueName: "UltimatePlayer.Image"; Flags: deletevalue uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: none; ValueName: ".avif"; Flags: deletevalue
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: none; ValueName: ".avif"; Flags: deletevalue
+Root: HKA; Subkey: "Software\Classes\.heic\OpenWithProgids"; ValueType: none; ValueName: "UltimatePlayer.Image"; Flags: deletevalue uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\UltimatePlayer.exe\SupportedTypes"; ValueType: none; ValueName: ".heic"; Flags: deletevalue
+Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; ValueType: none; ValueName: ".heic"; Flags: deletevalue
+
 [Run]
-Filename: "{app}\UltimatePlayer.exe"; Description: "Lancer UltimatePlayer"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\UltimatePlayer.exe"; Description: "Lancer Ultimate Player"; Flags: nowait postinstall skipifsilent unchecked
 
 ; Désinstallation : les réglages (%APPDATA%\UltimatePlayer) et les journaux (%LOCALAPPDATA%\UltimatePlayer) sont conservés.

@@ -49,6 +49,14 @@ public partial class MainWindow : Window
         LocationChanged += (_, _) => AlignOverlay();
         StateChanged += OnStateChanged;
         Deactivated += (_, _) => _vm.CancelHold();
+        Activated += (_, _) =>
+        {
+            // Retour des Paramètres de Windows : l'état « lecteur par défaut » est relu.
+            if (_vm.IsSettingsOpen)
+            {
+                _vm.RefreshDefaultAppStatus();
+            }
+        };
         DpiChanged += (_, e) =>
         {
             _vm.SetDpiScale(e.NewDpi.DpiScaleX);

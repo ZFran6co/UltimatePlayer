@@ -49,6 +49,8 @@ public sealed class LibVlcEngine : IMediaEngine
     private int _vlcLogLines;
     private bool _initializeRequested;
     private bool _logTimings;
+    private bool _resyncOnRateChange = true;
+    private long _requestedRateBits = BitConverter.DoubleToInt64Bits(1.0);
     private long _openTimestamp;
     private bool _disposed;
 
@@ -74,6 +76,12 @@ public sealed class LibVlcEngine : IMediaEngine
     public TimeSpan Duration { get; private set; }
 
     public bool HasVideo { get; private set; }
+
+    public bool ResyncOnRateChange
+    {
+        get => Volatile.Read(ref _resyncOnRateChange);
+        set => Volatile.Write(ref _resyncOnRateChange, value);
+    }
 
     public bool LogTimings
     {
@@ -308,7 +316,49 @@ public sealed class LibVlcEngine : IMediaEngine
         });
     }
 
-    public void SetRate(double rate) => Enqueue(() => _player?.SetRate((float)rate));
+    /// <summary>
+    /// Change la vitesse sans relancer le lecteur. Les demandes rapprochées sont fusionnées (seule la dernière compte),
+    /// et rien n'est fait si la vitesse est déjà la bonne.
+    /// <para>
+    /// LibVLC 3 envoie le son à la sortie audio jusqu'à 2 s à l'avance (AOUT_MAX_PREPARE_TIME), déjà traité à l'ancienne
+    /// vitesse. Après le changement, ce son ne correspond plus à l'horloge : LibVLC rattrape l'écart en rééchantillonnant
+    /// (jusqu'à ±10 %, lentement) ou en vidant ses tampons, d'où un son déformé ou coupé pendant 0,5 à 1 s.
+    /// Avec <see cref="ResyncOnRateChange"/>, la lecture est repositionnée à l'endroit exact : les tampons sont vidés et
+    /// le son repart aussitôt, à la nouvelle vitesse et synchronisé.
+    /// </para>
+    /// </summary>
+    public void SetRate(double rate)
+    {
+        Interlocked.Exchange(ref _requestedRateBits, BitConverter.DoubleToInt64Bits(rate));
+        Enqueue(ApplyRequestedRate);
+    }
+
+    private void ApplyRequestedRate()
+    {
+        if (_player is null)
+        {
+            return;
+        }
+
+        var rate = (float)BitConverter.Int64BitsToDouble(Interlocked.Read(ref _requestedRateBits));
+        if (Math.Abs(_player.Rate - rate) < 0.001f)
+        {
+            return; // Déjà à cette vitesse (demande fusionnée avec une précédente, ou simple rappel).
+        }
+
+        _player.SetRate(rate);
+        var resync = ResyncOnRateChange && _player.IsSeekable && _player.Length > 0 && State is MediaState.Playing or MediaState.Paused;
+        if (resync)
+        {
+            var time = _player.Time;
+            if (time >= 0)
+            {
+                _player.Time = time; // Repositionnement précis : vide les tampons audio préparés à l'ancienne vitesse.
+            }
+        }
+
+        TimingLog($"vitesse {rate:0.##}x appliquée{(resync ? " avec recalage" : string.Empty)}");
+    }
 
     public void SetVolume(int volume)
     {

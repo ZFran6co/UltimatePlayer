@@ -49,17 +49,25 @@ public class MediaFormatsTests
     [Fact]
     public void Toutes_les_extensions_du_cahier_des_charges_sont_gerees()
     {
-        var expected = ".mp4 .mkv .avi .mov .wmv .webm .flv .mpg .mpeg .ts .m4v .gif .mp3 .m4a .aac .flac .wav .ogg .opus .wma .jpg .jpeg .png .webp .bmp .tif .tiff .avif .heic"
+        // Version 0.1 (cahier des charges) puis conteneurs vidéo ajoutés en 0.2, vérifiés au décodage sous Windows.
+        var expected = (".mp4 .mkv .avi .mov .wmv .webm .flv .mpg .mpeg .ts .m4v .gif .mp3 .m4a .aac .flac .wav .ogg .opus .wma .jpg .jpeg .png .webp .bmp .tif .tiff .avif .heic"
+                        + " .mts .m2ts .3gp .vob .ogv .asf")
             .Split(' ');
         Assert.Equal(expected.Order(), MediaFormats.AllExtensions.Order());
     }
 
     [Fact]
-    public void Seules_les_videos_sont_decoupables()
+    public void Seules_les_videos_des_conteneurs_testes_sont_decoupables()
     {
         Assert.True(MediaFormats.IsCuttable("a.mp4"));
+        Assert.True(MediaFormats.IsCuttable("a.MKV"));
         Assert.False(MediaFormats.IsCuttable("a.gif"));
         Assert.False(MediaFormats.IsCuttable("a.mp3"));
         Assert.False(MediaFormats.IsCuttable("a.jpg"));
+        foreach (var extension in new[] { ".mts", ".m2ts", ".3gp", ".vob", ".ogv", ".asf" })
+        {
+            Assert.Equal(MediaKind.Video, MediaFormats.GetKind("a" + extension));
+            Assert.False(MediaFormats.IsCuttable("a" + extension));
+        }
     }
 }

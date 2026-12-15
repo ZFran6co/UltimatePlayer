@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:UltimatePlayer.App.Controls"
         xmlns:vm="clr-namespace:UltimatePlayer.App.ViewModels"
-        Title="UltimatePlayer — contrôles"
+        Title="Ultimate Player — contrôles"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
@@ -94,38 +94,51 @@
       </StackPanel>
     </Border>
 
-    <!-- Indicateur de volume (flèches haut/bas, M). -->
-    <Border Style="{StaticResource Pill}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,110,0,0"
-            Visibility="{Binding IsVolumeIndicatorVisible, Converter={StaticResource BoolToVisibility}}">
-      <TextBlock Text="{Binding VolumeIndicatorText}" />
-    </Border>
+    <!-- Éléments du HUD hors barres (indicateurs, badge, export, messages) : masqués aussi par le clic droit. -->
+    <Grid x:Name="HudExtras" Visibility="{Binding IsHudHiddenByUser, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+      <!-- Indicateur de volume (flèches haut/bas, M). -->
+      <Border Style="{StaticResource Pill}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,110,0,0"
+              Visibility="{Binding IsVolumeIndicatorVisible, Converter={StaticResource BoolToVisibility}}">
+        <TextBlock Text="{Binding VolumeIndicatorText}" />
+      </Border>
 
-    <!-- Badge de vitesse permanent (contrôles masqués, vitesse différente de 1x). -->
-    <Border Style="{StaticResource Pill}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,16,0" Padding="10,4"
-            Visibility="{Binding IsPersistentBadgeVisible, Converter={StaticResource BoolToVisibility}}">
-      <TextBlock Text="{Binding SpeedText}" FontWeight="SemiBold" FontSize="13" />
-    </Border>
+      <!-- Badge de vitesse permanent (contrôles masqués, vitesse différente de 1x). -->
+      <Border Style="{StaticResource Pill}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,16,0" Padding="10,4"
+              Visibility="{Binding IsPersistentBadgeVisible, Converter={StaticResource BoolToVisibility}}">
+        <TextBlock Text="{Binding SpeedText}" FontWeight="SemiBold" FontSize="13" />
+      </Border>
 
-    <!-- Export Cut en arrière-plan (panneau fermé). -->
-    <Border Style="{StaticResource Pill}" IsHitTestVisible="True" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,56,0,0" Padding="14,6,6,6">
-      <Border.Visibility>
-        <Binding Path="Cut.IsBackgroundExportVisible" Converter="{StaticResource BoolToVisibility}" />
-      </Border.Visibility>
-      <StackPanel Orientation="Horizontal">
-        <TextBlock Text="&#xE8C6;" Style="{StaticResource Text.Glyph}" FontSize="13" Margin="0,0,8,0" />
-        <TextBlock Text="{Binding Cut.ProgressText}" VerticalAlignment="Center" />
-        <Button Content="Annuler" Style="{StaticResource TextButton}" Command="{Binding Cut.CancelExportCommand}" Margin="12,0,0,0" Padding="10,3" MinHeight="26" FontSize="12" Focusable="False" />
-      </StackPanel>
-    </Border>
+      <!-- Export Cut en arrière-plan (panneau fermé). -->
+      <Border Style="{StaticResource Pill}" IsHitTestVisible="True" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,56,0,0" Padding="14,6,6,6">
+        <Border.Visibility>
+          <Binding Path="Cut.IsBackgroundExportVisible" Converter="{StaticResource BoolToVisibility}" />
+        </Border.Visibility>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE8C6;" Style="{StaticResource Text.Glyph}" FontSize="13" Margin="0,0,8,0" />
+          <TextBlock Text="{Binding Cut.ProgressText}" VerticalAlignment="Center" />
+          <Button Content="Annuler" Style="{StaticResource TextButton}" Command="{Binding Cut.CancelExportCommand}" Margin="12,0,0,0" Padding="10,3" MinHeight="26" FontSize="12" Focusable="False" />
+        </StackPanel>
+      </Border>
 
-    <!-- Message discret. -->
-    <Border Style="{StaticResource Pill}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,120" MaxWidth="720"
-            Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibility}}">
-      <TextBlock Text="{Binding ToastText}" TextWrapping="Wrap" TextAlignment="Center" />
-    </Border>
+      <!-- Message discret. -->
+      <Border Style="{StaticResource Pill}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,120" MaxWidth="720"
+              Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibility}}">
+        <TextBlock Text="{Binding ToastText}" TextWrapping="Wrap" TextAlignment="Center" />
+      </Border>
+    </Grid>
 
     <!-- ===== Contrôles (apparaissent au mouvement de la souris, disparaissent après le délai choisi) ===== -->
-    <Grid x:Name="ControlsLayer">
+    <Grid x:Name="ControlsLayer" AutomationProperties.AutomationId="ControlsLayer">
+
+      <!-- Grandes flèches sur les côtés : fichier précédent / suivant (cachées en début et en fin de liste). -->
+      <Button x:Name="PreviousArrow" Style="{StaticResource SideArrowButton}" HorizontalAlignment="Left" Margin="12,0,0,0"
+              Content="&#xE76B;" Command="{Binding PreviousCommand}" ToolTip="Précédent (←)"
+              AutomationProperties.AutomationId="PreviousArrow" AutomationProperties.Name="Fichier précédent"
+              Visibility="{Binding CanGoPrevious, Converter={StaticResource BoolToVisibility}}" />
+      <Button x:Name="NextArrow" Style="{StaticResource SideArrowButton}" HorizontalAlignment="Right" Margin="0,0,12,0"
+              Content="&#xE76C;" Command="{Binding NextCommand}" ToolTip="Suivant (→)"
+              AutomationProperties.AutomationId="NextArrow" AutomationProperties.Name="Fichier suivant"
+              Visibility="{Binding CanGoNext, Converter={StaticResource BoolToVisibility}}" />
 
       <!-- Haut : nom du fichier et position dans la liste. -->
       <Border x:Name="TopBar" VerticalAlignment="Top" Background="{StaticResource Brush.TopShade}" Padding="18,12,18,30"
@@ -140,13 +153,15 @@
       <Border x:Name="BottomBar" VerticalAlignment="Bottom" Background="{StaticResource Brush.BottomShade}" Padding="12,40,12,8">
         <StackPanel>
 
-          <!-- Panneau Cut. -->
-          <Border Style="{StaticResource FloatingPanel}" Background="{DynamicResource Brush.SurfaceSolid}" Padding="16,12" Margin="0,0,0,12"
-                  Visibility="{Binding Cut.IsOpen, Converter={StaticResource BoolToVisibility}}" DataContext="{Binding Cut}">
+          <!-- Panneau Cut. Son DataContext est le CutViewModel : toutes ses liaisons, Visibility comprise, partent de là. -->
+          <Border x:Name="CutPanel" AutomationProperties.AutomationId="CutPanel"
+                  Style="{StaticResource FloatingPanel}" Background="{DynamicResource Brush.SurfaceSolid}" Padding="16,12" Margin="0,0,0,12"
+                  DataContext="{Binding Cut}" Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}">
             <StackPanel>
               <DockPanel Margin="0,0,0,8">
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Foreground="{DynamicResource Brush.Text}" Width="32" Height="32" FontSize="12"
-                        Content="&#xE711;" Command="{Binding CloseCommand}" ToolTip="Fermer le Cut (Échap)" />
+                        Content="&#xE711;" Command="{Binding CloseCommand}" ToolTip="Fermer le Cut (Échap)"
+                        AutomationProperties.AutomationId="CutCloseButton" AutomationProperties.Name="Fermer le Cut" />
                 <TextBlock Text="&#xE8C6;" Style="{StaticResource Text.Glyph}" Foreground="{DynamicResource Brush.Accent}" Margin="0,0,10,0" />
                 <TextBlock Text="Découper (Cut)" Style="{StaticResource Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding SourceName}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis" />
@@ -336,7 +351,8 @@
                   </Style>
                 </Button.Style>
               </Button>
-              <Button Style="{StaticResource IconButton}" Content="&#xE713;" Command="{Binding ToggleQuickMenuCommand}" ToolTip="Paramètres" />
+              <Button Style="{StaticResource IconButton}" Content="&#xE713;" Command="{Binding ToggleQuickMenuCommand}" ToolTip="Paramètres"
+                      AutomationProperties.AutomationId="QuickMenuButton" AutomationProperties.Name="Paramètres" />
             </StackPanel>
           </Grid>
         </StackPanel>
@@ -379,7 +395,8 @@
             </CheckBox>
           </Border>
           <Rectangle Height="1" Fill="{DynamicResource Brush.SurfaceBorder}" Margin="8,6" />
-          <Button Style="{StaticResource MenuRowButton}" Command="{Binding OpenCutCommand}" IsEnabled="{Binding CanCut}">
+          <Button Style="{StaticResource MenuRowButton}" Command="{Binding OpenCutCommand}" IsEnabled="{Binding CanCut}"
+                  AutomationProperties.AutomationId="OpenCutMenuItem" AutomationProperties.Name="Découper (Cut)">
             <DockPanel>
               <TextBlock Text="&#xE8C6;" Style="{StaticResource MenuGlyph}" />
               <StackPanel>
@@ -392,7 +409,8 @@
               </StackPanel>
             </DockPanel>
           </Button>
-          <Button Style="{StaticResource MenuRowButton}" Command="{Binding OpenSettingsCommand}">
+          <Button Style="{StaticResource MenuRowButton}" Command="{Binding OpenSettingsCommand}"
+                  AutomationProperties.AutomationId="OpenSettingsMenuItem" AutomationProperties.Name="Tous les réglages">
             <DockPanel>
               <TextBlock Text="&#xE713;" Style="{StaticResource MenuGlyph}" />
               <TextBlock Text="Tous les réglages" />
@@ -435,6 +453,44 @@
           </DockPanel>
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel Margin="20,0,20,20">
+              <!-- Lecteur par défaut : prépare les associations puis ouvre la page officielle de Windows. -->
+              <TextBlock Text="Lecteur par défaut" Style="{StaticResource Text.Section}" />
+              <DockPanel Margin="0,0,0,8">
+                <TextBlock DockPanel.Dock="Left" Text="&#xE73E;" Style="{StaticResource Text.Glyph}" FontSize="14" Foreground="{DynamicResource Brush.Accent}"
+                           Margin="0,1,8,0" VerticalAlignment="Top"
+                           Visibility="{Binding IsDefaultForAll, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding DefaultAppSummary}" Style="{StaticResource Text.Body}" TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="DefaultAppSummary" />
+              </DockPanel>
+              <TextBlock Text="{Binding DefaultAppPending}" TextWrapping="Wrap" Margin="0,0,0,10">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DefaultAppPending}" Value="{x:Null}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+              <Button Content="Définir Ultimate Player comme lecteur par défaut" Style="{StaticResource AccentButton}" Command="{Binding SetAsDefaultPlayerCommand}"
+                      HorizontalAlignment="Left" Focusable="False"
+                      AutomationProperties.AutomationId="SetDefaultPlayerButton" AutomationProperties.Name="Définir Ultimate Player comme lecteur par défaut" />
+              <TextBlock Text="{Binding DefaultAppMessage}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.AutomationId="DefaultAppMessage">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DefaultAppMessage}" Value="{x:Null}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding DefaultAppMessageIsError}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+
               <TextBlock Text="Lecture" Style="{StaticResource Text.Section}" />
               <CheckBox Style="{StaticResource Switch}" Content="Lire le suivant automatiquement" IsChecked="{Binding AutoPlayNext, Mode=TwoWay}" />
               <CheckBox Style="{StaticResource Switch}" Content="Boucler le clip" IsChecked="{Binding LoopClip, Mode=TwoWay}" />
@@ -480,10 +536,6 @@
               <TextBlock Text="{Binding Cut.UnavailableReason}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Warning}"
                          Visibility="{Binding Cut.IsToolAvailable, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
 
-              <TextBlock Text="Windows" Style="{StaticResource Text.Section}" />
-              <TextBlock Text="{Binding FileAssociationStatus}" Style="{StaticResource Text.Caption}" Margin="0,0,0,8" />
-              <Button Content="Associations de fichiers…" Style="{StaticResource TextButton}" Command="{Binding OpenFileAssociationsCommand}" HorizontalAlignment="Left" Focusable="False" />
-
               <TextBlock Text="Diagnostic" Style="{StaticResource Text.Section}" />
               <CheckBox Style="{StaticResource Switch}" Content="Journal de performance" IsChecked="{Binding PerformanceLog, Mode=TwoWay}" />
               <TextBlock Text="Ajoute au journal les temps d'ouverture et de navigation." Style="{StaticResource Text.Caption}" Margin="0,0,0,8" />
@@ -491,7 +543,7 @@
 
               <TextBlock Text="À propos" Style="{StaticResource Text.Section}" />
               <TextBlock Style="{StaticResource Text.Caption}">
-                <Run Text="UltimatePlayer" FontWeight="SemiBold" />
+                <Run Text="Ultimate Player" FontWeight="SemiBold" />
                 <Run Text="{Binding AppVersion, Mode=OneWay}" />
                 <LineBreak />
                 <Run Text="Lecture : LibVLC (VideoLAN). Cut : FFmpeg (licence GPL)." />

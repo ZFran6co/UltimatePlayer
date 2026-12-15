@@ -40,10 +40,12 @@ public partial class PlayerOverlay : Window
         InputSurface.MouseLeftButtonUp += OnSurfaceMouseUp;
         InputSurface.LostMouseCapture += OnSurfaceLostCapture;
         InputSurface.MouseWheel += OnSurfaceWheel;
+        InputSurface.MouseRightButtonDown += (_, e) => e.Handled = true; // Aucun menu contextuel.
+        InputSurface.MouseRightButtonUp += OnSurfaceRightButtonUp;
         PreviewMouseMove += OnAnyMouseMove;
         MouseMove += OnSurfaceMouseMove;
 
-        foreach (var bar in new FrameworkElement[] { TopBar, BottomBar, QuickMenu, SettingsPanel })
+        foreach (var bar in new FrameworkElement[] { TopBar, BottomBar, QuickMenu, SettingsPanel, PreviousArrow, NextArrow })
         {
             bar.MouseEnter += (_, _) => _vm.SetControlsHovered(true);
             bar.MouseLeave += (_, _) => _vm.SetControlsHovered(IsOverControls());
@@ -133,11 +135,21 @@ public partial class PlayerOverlay : Window
             {
                 _vm.PhotoDoubleClick(position.X, position.Y);
             }
-            else if (_vm.CanPanPhoto && InputSurface.CaptureMouse())
+            else if (_vm.CanPanPhoto)
             {
-                _panning = true;
-                _lastPanPoint = position;
-                InputSurface.Cursor = Cursors.SizeAll;
+                // Photo zoomée : glisser déplace l'image.
+                if (InputSurface.CaptureMouse())
+                {
+                    _panning = true;
+                    _lastPanPoint = position;
+                    InputSurface.Cursor = Cursors.SizeAll;
+                }
+            }
+            else if (InputSurface.CaptureMouse())
+            {
+                // Photo ajustée : glisser à gauche ou à droite change de photo.
+                _pressingVideo = true;
+                _vm.VideoPressed(1, position.X, position.Y);
             }
 
             e.Handled = true;
@@ -150,11 +162,25 @@ public partial class PlayerOverlay : Window
             if (InputSurface.CaptureMouse())
             {
                 _pressingVideo = true;
-                _vm.VideoPressed(e.ClickCount);
+                _vm.VideoPressed(e.ClickCount, position.X, position.Y);
             }
 
             e.Handled = true;
         }
+    }
+
+    /// <summary>Clic droit sur la vidéo : tout le HUD disparaît (la lecture continue) jusqu'au prochain mouvement.</summary>
+    private void OnSurfaceRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (_pressingVideo || _panning)
+        {
+            return; // Bouton gauche encore enfoncé : on ne mélange pas les gestes.
+        }
+
+        var screen = PointToScreen(e.GetPosition(this));
+        _lastMouseScreenPoint = screen;
+        _vm.HideHud(screen.X, screen.Y);
     }
 
     private void OnSurfaceMouseUp(object sender, MouseButtonEventArgs e)
@@ -193,7 +219,12 @@ public partial class PlayerOverlay : Window
 
     private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
     {
-        if (_panning)
+        if (_pressingVideo)
+        {
+            var point = e.GetPosition(Root);
+            _vm.VideoMoved(point.X, point.Y);
+        }
+        else if (_panning)
         {
             var position = e.GetPosition(Root);
             _vm.PhotoPan(position.X - _lastPanPoint.X, position.Y - _lastPanPoint.Y);
@@ -222,11 +253,12 @@ public partial class PlayerOverlay : Window
         }
 
         _lastMouseScreenPoint = screen;
-        _vm.UserActivity();
+        _vm.PointerMoved(screen.X, screen.Y);
     }
 
     private bool IsOverControls() =>
-        TopBar.IsMouseOver || BottomBar.IsMouseOver || QuickMenu.IsMouseOver || SettingsPanel.IsMouseOver;
+        TopBar.IsMouseOver || BottomBar.IsMouseOver || QuickMenu.IsMouseOver || SettingsPanel.IsMouseOver
+        || PreviousArrow.IsMouseOver || NextArrow.IsMouseOver;
 
     // ----- Affichage des contrôles -----
 

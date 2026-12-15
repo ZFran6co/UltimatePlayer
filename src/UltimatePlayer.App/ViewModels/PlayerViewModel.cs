@@ -47,6 +47,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     private readonly ImagePreloader _images = new();
     private readonly MediaPlaylist _playlist;
     private readonly ControlsAutoHide _autoHide;
+    private bool? _appliedMute;
     private readonly HoldToSpeedController _hold;
     private readonly NavigationCoalescer<PlaylistItem> _coalescer;
     private readonly DispatcherDelayTimer _toastTimer = new();
@@ -92,14 +93,20 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         _performanceLog = s.PerformanceLog;
         _perf.Enabled = s.PerformanceLog || PerfLogForced;
         _engine.LogTimings = _perf.Enabled;
+        _engine.ResyncOnRateChange = s.SpeedChangeResync;
 
         _autoHide = new ControlsAutoHide(new DispatcherDelayTimer(), TimeSpan.FromSeconds(s.ControlsHideDelaySeconds));
-        _autoHide.VisibilityChanged += (_, _) => ControlsVisible = _autoHide.IsVisible;
+        _autoHide.VisibilityChanged += (_, _) =>
+        {
+            ControlsVisible = _autoHide.IsVisible;
+            IsHudHiddenByUser = _autoHide.IsHiddenByUser;
+        };
         _hold = new HoldToSpeedController(this, new DispatcherDelayTimer(DispatcherPriority.Input));
         _hold.ShortClick += (_, _) => TogglePlayPause();
         _hold.DoubleClick += (_, _) => ToggleFullscreen();
         _hold.BoostStarted += (_, _) => IsBoosting = true;
         _hold.BoostEnded += (_, _) => IsBoosting = false;
+        _hold.Swiped += (_, direction) => Navigate(direction == SwipeDirection.Next ? +1 : -1, "glissement");
         _coalescer = new NavigationCoalescer<PlaylistItem>(new DispatcherDelayTimer(DispatcherPriority.Input), OpenCoalesced);
 
         _engine.StateChanged += OnEngineStateChanged;
@@ -118,9 +125,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
             }
         };
         AppVersion = GetDisplayVersion();
-        FileAssociationStatus = FileAssociations.IsRegistered()
-            ? "UltimatePlayer est enregistré auprès de Windows. Choisissez-le comme application par défaut dans les Paramètres."
-            : "Version portable ou installation incomplète : l'association des fichiers passe par l'installateur.";
 
         if (settings.RecoveredFromCorruption)
         {
@@ -140,8 +144,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     public IMediaEngine Engine => _engine;
 
     public string AppVersion { get; }
-
-    public string FileAssociationStatus { get; }
 
     public string LogFolder => AppPaths.LogDirectory;
 
@@ -174,9 +176,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
-    private string _title = "UltimatePlayer";
+    private string _title = "Ultimate Player";
 
-    public string WindowTitle => _playlist.Current is null ? "UltimatePlayer" : $"{Title} — UltimatePlayer";
+    public string WindowTitle => _playlist.Current is null ? "Ultimate Player" : $"{Title} — Ultimate Player";
 
     [ObservableProperty]
     private string _positionLabel = string.Empty;
@@ -228,7 +230,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     public bool IsSpeedBadgeVisible => IsMediaMode && !HasError && !PlaybackSpeeds.IsNormal(Speed) && !IsBoosting;
 
     /// <summary>Petit badge qui reste visible quand les contrôles sont masqués et que la vitesse n'est pas 1x.</summary>
-    public bool IsPersistentBadgeVisible => IsSpeedBadgeVisible && PersistentSpeedBadge && !ControlsVisible;
+    public bool IsPersistentBadgeVisible => IsSpeedBadgeVisible && PersistentSpeedBadge && !ControlsVisible && !IsHudHiddenByUser;
+
+    /// <summary>
+    /// Clic droit : tout le HUD est masqué (contrôles, flèches, badges, messages) jusqu'au prochain vrai mouvement de souris.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPersistentBadgeVisible))]
+    private bool _isHudHiddenByUser;
 
     public IReadOnlyList<SpeedOption> SpeedOptions { get; } = [.. PlaybackSpeeds.All.Select(v => new SpeedOption(v) { IsSelected = PlaybackSpeeds.IsNormal(v) })];
 
@@ -305,7 +314,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
         if (MediaFormats.GetKind(fullPath) == MediaKind.Unsupported)
         {
-            ShowError("Format non pris en charge", $"UltimatePlayer n'ouvre pas les fichiers « {Path.GetExtension(fullPath)} ».", retry: false);
+            ShowError("Format non pris en charge", $"Ultimate Player n'ouvre pas les fichiers « {Path.GetExtension(fullPath)} ».", retry: false);
             return;
         }
 
@@ -358,7 +367,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     }
 
     private void ShowEngineFailure() =>
-        ShowError("Le moteur de lecture n'a pas pu démarrer", "Les bibliothèques LibVLC sont absentes ou endommagées : réinstallez UltimatePlayer. Les photos restent consultables.", retry: false);
+        ShowError("Le moteur de lecture n'a pas pu démarrer", "Les bibliothèques LibVLC sont absentes ou endommagées : réinstallez Ultimate Player. Les photos restent consultables.", retry: false);
 
     private async Task LoadFolderAsync(string folder, string openedFile)
     {
@@ -659,7 +668,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         Mode = DisplayMode.Empty;
         IsPlaying = false;
         DisplayKeepAlive.Set(false);
-        Title = "UltimatePlayer";
+        Title = "Ultimate Player";
         PositionLabel = string.Empty;
         UpdateNavigation();
         UpdatePins();
@@ -672,7 +681,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     private void UpdateHeader()
     {
         var current = _playlist.Current;
-        Title = current?.FileName ?? "UltimatePlayer";
+        Title = current?.FileName ?? "Ultimate Player";
         PositionLabel = _playlist.IsLoaded ? _playlist.PositionText : string.Empty;
         OnPropertyChanged(nameof(WindowTitle));
         OnPropertyChanged(nameof(CanCut));
@@ -762,10 +771,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     private void OnEngineFirstFrame(object? sender, EventArgs e)
     {
-        // Le volume et la vitesse sont réappliqués : la sortie audio est recréée à chaque média.
+        // Le volume et la sourdine sont réappliqués : la sortie audio est recréée à chaque média.
+        // La vitesse, elle, appartient au lecteur et a été donnée à l'ouverture : la renvoyer ici ne ferait que
+        // déclencher un recalage inutile.
         _engine.SetVolume(Volume);
-        ApplyMute();
-        _engine.SetRate(Speed);
+        ApplyMute(force: true);
 
         // Le moteur signale aussi le démarrage de la lecture (seule « première image » d'un son) ;
         // pour une vidéo, la première image est la création de la sortie vidéo, qui arrive ensuite.
@@ -978,8 +988,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         ApplyMute();
     }
 
-    private void ApplyMute() =>
-        _engine.SetMuted(IsMuted || (_settings.Current.MuteAboveTwoX && Speed > PlaybackSpeeds.Hold + 0.001));
+    /// <summary>Sourdine effective (M, ou « muteAboveTwoX »), envoyée au moteur seulement si elle change.</summary>
+    private void ApplyMute(bool force = false)
+    {
+        var muted = IsMuted || (_settings.Current.MuteAboveTwoX && Speed > PlaybackSpeeds.Hold + 0.001);
+        if (!force && _appliedMute == muted)
+        {
+            return; // Rien à changer : pas d'appel natif superflu à chaque changement de vitesse.
+        }
+
+        _appliedMute = muted;
+        _engine.SetMuted(muted);
+    }
 
     [RelayCommand]
     private void ToggleMute()
@@ -1037,16 +1057,23 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     // ----- Maintien du clic gauche (2x) -----
 
     /// <summary>Appui du bouton gauche sur la zone vidéo (la vue a capturé la souris).</summary>
-    public void VideoPressed(int clickCount)
+    /// <param name="clickCount">Nombre de clics rapprochés (2 pour un double-clic).</param>
+    /// <param name="x">Position de l'appui dans la zone vidéo (unités d'interface), pour le glissement.</param>
+    /// <param name="y">Position verticale.</param>
+    public void VideoPressed(int clickCount, double x, double y)
     {
-        if (!IsMediaMode)
+        // Photo ajustée à la fenêtre (pas de déplacement possible) : seul le glissement a un effet.
+        if (!IsMediaMode && !(IsPhotoMode && !CanPanPhoto))
         {
             return;
         }
 
         CloseMenus();
-        _hold.Press(clickCount);
+        _hold.Press(clickCount, x, y);
     }
+
+    /// <summary>Déplacement de la souris pendant l'appui : glissement vers le fichier précédent ou suivant.</summary>
+    public void VideoMoved(double x, double y) => _hold.Move(x, y);
 
     public void VideoReleased() => _hold.Release();
 
@@ -1066,8 +1093,18 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     partial void OnIsFullscreenChanged(bool value) => _hold.Cancel();
 
-    /// <summary>Mouvement de la souris : les contrôles réapparaissent.</summary>
+    /// <summary>Action explicite (clavier, clic) : les contrôles réapparaissent.</summary>
     public void UserActivity() => _autoHide.Activity();
+
+    /// <summary>Mouvement réel de la souris (position à l'écran) : les contrôles réapparaissent s'il est assez net.</summary>
+    public void PointerMoved(double x, double y) => _autoHide.PointerMoved(x, y);
+
+    /// <summary>Clic droit sur la vidéo : masque tout le HUD sans toucher à la lecture.</summary>
+    public void HideHud(double x, double y)
+    {
+        CloseMenus();
+        _autoHide.HideByUser(x, y);
+    }
 
     public void SetControlsHovered(bool hovered) => _autoHide.SetPin(ControlsPin.Hover, hovered);
 
@@ -1091,6 +1128,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     {
         IsQuickMenuOpen = false;
         IsSpeedMenuOpen = false;
+        RefreshDefaultAppStatus();
         IsSettingsOpen = true;
     }
 
@@ -1149,20 +1187,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         if (path is not null)
         {
             OpenPath(path, "ouvrir");
-        }
-    }
-
-    [RelayCommand]
-    private void OpenFileAssociations()
-    {
-        try
-        {
-            FileAssociations.OpenDefaultAppsSettings();
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            _logger.Warn($"Ouverture des Paramètres Windows impossible : {ex.Message}");
-            ShowToast("Impossible d'ouvrir les Paramètres Windows.", 4);
         }
     }
 

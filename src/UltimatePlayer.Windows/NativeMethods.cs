@@ -38,4 +38,13 @@ internal static partial class NativeMethods
 
     [LibraryImport("shell32.dll")]
     internal static partial void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+    internal const uint ASSOCF_NOTRUNCATE = 0x20;
+    internal const uint ASSOCF_INIT_IGNOREUNKNOWN = 0x400;
+    internal const uint ASSOCSTR_EXECUTABLE = 2;
+    internal const uint ASSOCSTR_PROGID = 20;
+
+    /// <summary>Lecture seule de l'association effective d'une extension (choix de l'utilisateur compris).</summary>
+    [LibraryImport("shlwapi.dll", EntryPoint = "AssocQueryStringW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static unsafe partial int AssocQueryString(uint flags, uint str, string pszAssoc, string? pszExtra, char* pszOut, ref uint pcchOut);
 }

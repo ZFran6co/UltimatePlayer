@@ -53,7 +53,7 @@ public partial class App : Application
             return;
         }
 
-        _logger.Info($"Démarrage d'UltimatePlayer {PlayerViewModel.GetDisplayVersion()} ({Environment.OSVersion}, {(Environment.Is64BitProcess ? "x64" : "x86")}).");
+        _logger.Info($"Démarrage d'Ultimate Player {PlayerViewModel.GetDisplayVersion()} ({Environment.OSVersion}, {(Environment.Is64BitProcess ? "x64" : "x86")}).");
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
@@ -129,11 +129,11 @@ public partial class App : Application
             var text = $"Une erreur inattendue s'est produite. L'application continue de fonctionner.\n\nDétail : {e.Exception.Message}\n\nJournal : {AppPaths.LogDirectory}";
             if (_window is { IsLoaded: true } window)
             {
-                MessageBox.Show(window, text, "UltimatePlayer", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(window, text, "Ultimate Player", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             else
             {
-                MessageBox.Show(text, "UltimatePlayer", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(text, "Ultimate Player", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
     }

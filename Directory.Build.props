@@ -8,8 +8,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- La version réelle vient du tag Git (passée par la CI avec -p:Version=x.y.z). -->
     <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
-    <Product>UltimatePlayer</Product>
-    <Company>UltimatePlayer</Company>
+    <Product>Ultimate Player</Product>
+    <Company>Ultimate Player</Company>
     <Authors>Ultimate Player</Authors>
     <Copyright>Usage personnel, aucune redistribution</Copyright>
     <NeutralLanguage>fr-FR</NeutralLanguage>

@@ -239,6 +239,110 @@ public class ControlsAutoHideTests
     }
 }
 
+public class HudVisibilityTests
+{
+    [Fact]
+    public void Le_clic_droit_masque_tout_meme_en_pause_et_un_mouvement_le_fait_revenir()
+    {
+        var timer = new FakeDelayTimer();
+        var hide = new ControlsAutoHide(timer, TimeSpan.FromSeconds(3));
+        hide.SetPin(ControlsPin.Paused, true);
+        hide.SetPin(ControlsPin.Menu, true);
+        Assert.True(hide.IsVisible);
+
+        hide.HideByUser(500, 300);
+        Assert.False(hide.IsVisible);
+        Assert.True(hide.IsHiddenByUser);
+
+        // Une raison de garder les contrôles qui change ne les fait pas revenir.
+        hide.SetPin(ControlsPin.Panel, true);
+        timer.AdvanceMs(10_000);
+        Assert.False(hide.IsVisible);
+
+        hide.PointerMoved(520, 300);
+        Assert.True(hide.IsVisible);
+        Assert.False(hide.IsHiddenByUser);
+    }
+
+    [Fact]
+    public void Apres_un_clic_droit_un_tremblement_de_souris_ne_suffit_pas()
+    {
+        var timer = new FakeDelayTimer();
+        var hide = new ControlsAutoHide(timer);
+        hide.HideByUser(100, 100);
+        hide.PointerMoved(103, 104); // 5 unités : en dessous du seuil de 8.
+        hide.PointerMoved(96, 98);
+        Assert.False(hide.IsVisible);
+        hide.PointerMoved(100, 109);
+        Assert.True(hide.IsVisible);
+    }
+
+    [Fact]
+    public void Une_souris_presque_immobile_ne_fait_pas_clignoter_les_controles()
+    {
+        var timer = new FakeDelayTimer();
+        var hide = new ControlsAutoHide(timer, TimeSpan.FromSeconds(2));
+        var changes = 0;
+        hide.VisibilityChanged += (_, _) => changes++;
+        hide.PointerMoved(400, 400);
+        timer.AdvanceMs(2100);
+        Assert.False(hide.IsVisible);
+        Assert.Equal(1, changes);
+
+        for (var i = 0; i < 50; i++)
+        {
+            hide.PointerMoved(400 + (i % 2), 400 + ((i + 1) % 2)); // ±1 unité
+            timer.AdvanceMs(100);
+        }
+
+        Assert.False(hide.IsVisible);
+        Assert.Equal(1, changes);
+        hide.PointerMoved(404, 400);
+        Assert.True(hide.IsVisible);
+    }
+
+    [Fact]
+    public void Controles_visibles_tout_mouvement_repousse_le_masquage()
+    {
+        var timer = new FakeDelayTimer();
+        var hide = new ControlsAutoHide(timer, TimeSpan.FromSeconds(2));
+        hide.PointerMoved(10, 10);
+        timer.AdvanceMs(1900);
+        hide.PointerMoved(10.5, 10);
+        timer.AdvanceMs(1900);
+        Assert.True(hide.IsVisible);
+        timer.AdvanceMs(200);
+        Assert.False(hide.IsVisible);
+    }
+
+    [Fact]
+    public void Le_clavier_fait_revenir_les_controles_masques_par_le_clic_droit()
+    {
+        var timer = new FakeDelayTimer();
+        var hide = new ControlsAutoHide(timer, TimeSpan.FromSeconds(2));
+        hide.HideByUser(0, 0);
+        hide.Activity();
+        Assert.True(hide.IsVisible);
+        Assert.False(hide.IsHiddenByUser);
+        timer.AdvanceMs(2100);
+        Assert.False(hide.IsVisible); // puis le délai normal reprend
+    }
+
+    [Fact]
+    public void Le_clic_droit_signale_le_changement_meme_si_les_controles_etaient_deja_masques()
+    {
+        var timer = new FakeDelayTimer();
+        var hide = new ControlsAutoHide(timer, TimeSpan.FromSeconds(2));
+        hide.Activity();
+        timer.AdvanceMs(2100);
+        var changes = 0;
+        hide.VisibilityChanged += (_, _) => changes++;
+        hide.HideByUser(0, 0);
+        Assert.Equal(1, changes);
+        Assert.True(hide.IsHiddenByUser);
+    }
+}
+
 public class PlaybackEndTests
 {
     [Fact]

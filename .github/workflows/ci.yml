@@ -97,6 +97,12 @@ jobs:
         shell: pwsh
         run: ./build/smoke-test.ps1 -AppDir artifacts/publish -OutDir artifacts/smoke
 
+      # UI Automation (Windows PowerShell 5.1) : Cut, clic droit, flèches, glissement, vitesses, lecteur par défaut,
+      # décodage réel de chaque conteneur vidéo déclaré.
+      - name: Test d'interface (niveau B)
+        shell: powershell
+        run: ./build/ui-test.ps1 -AppDir artifacts/publish -OutDir artifacts/smoke/interface
+
       - name: Installateur (Inno Setup)
         shell: pwsh
         run: |

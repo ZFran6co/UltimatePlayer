@@ -77,6 +77,14 @@ public sealed class AppSettings
     public bool MuteAboveTwoX { get; set; }
 
     /// <summary>
+    /// Réglage avancé, absent du panneau (activé par défaut) : après un changement de vitesse, LibVLC est repositionné
+    /// à l'endroit exact de la lecture. LibVLC 3 envoie le son jusqu'à 2 s à l'avance ; sans ce recalage, ce son déjà
+    /// préparé à l'ancienne vitesse se désynchronise et LibVLC le rattrape pendant 0,5 à 1 s (son déformé ou coupé).
+    /// Voir docs/DECODAGE.md.
+    /// </summary>
+    public bool SpeedChangeResync { get; set; } = true;
+
+    /// <summary>
     /// Réglage avancé, absent du panneau : options LibVLC ajoutées à chaque média (par exemple
     /// « :demux=avformat »), pour régler la tolérance sur les clips difficiles sans recompiler.
     /// Voir docs/DECODAGE.md.

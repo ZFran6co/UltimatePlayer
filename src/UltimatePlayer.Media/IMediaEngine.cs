@@ -76,6 +76,12 @@ public interface IMediaEngine : IDisposable
     /// <summary>Journalise les étapes internes d'une ouverture (journal des performances).</summary>
     bool LogTimings { get; set; }
 
+    /// <summary>
+    /// Après un changement de vitesse effectif, repositionne la lecture à l'endroit exact pour vider le son préparé
+    /// à l'avance à l'ancienne vitesse (voir <c>AppSettings.SpeedChangeResync</c>).
+    /// </summary>
+    bool ResyncOnRateChange { get; set; }
+
     /// <summary>Recommence le média courant depuis le début (boucle du clip).</summary>
     void Restart();
 

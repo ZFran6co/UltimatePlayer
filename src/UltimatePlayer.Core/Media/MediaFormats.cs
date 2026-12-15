@@ -8,8 +8,13 @@ namespace UltimatePlayer.Core.Media;
 /// </summary>
 public static class MediaFormats
 {
+    /// <summary>
+    /// Vidéos. Les conteneurs ajoutés en 0.2 (.mts, .m2ts, .3gp, .vob, .ogv, .asf) sont vérifiés par un décodage réel
+    /// dans le test de fumée Windows (première image affichée par LibVLC).
+    /// </summary>
     public static FrozenSet<string> VideoExtensions { get; } = Create(
-        ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".webm", ".flv", ".mpg", ".mpeg", ".ts", ".m4v");
+        ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".webm", ".flv", ".mpg", ".mpeg", ".ts", ".m4v",
+        ".mts", ".m2ts", ".3gp", ".vob", ".ogv", ".asf");
 
     public static FrozenSet<string> AnimationExtensions { get; } = Create(".gif");
 
@@ -19,8 +24,18 @@ public static class MediaFormats
     public static FrozenSet<string> ImageExtensions { get; } = Create(
         ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff", ".avif", ".heic");
 
-    /// <summary>Extensions découpables par le Cut (vidéos uniquement, pas les GIF ni l'audio).</summary>
-    public static FrozenSet<string> CuttableExtensions => VideoExtensions;
+    /// <summary>
+    /// Images lisibles seulement si Windows a le codec correspondant (extensions HEIF et AV1 du Microsoft Store) :
+    /// elles ne sont associées que si le codec est présent sur l'ordinateur.
+    /// </summary>
+    public static FrozenSet<string> CodecDependentExtensions { get; } = Create(".avif", ".heic");
+
+    /// <summary>
+    /// Extensions découpables par le Cut : les conteneurs vidéo couverts par les tests du Cut (copie et réencodage).
+    /// Les conteneurs plus rares (.vob, .asf, .ogv, .3gp, .mts, .m2ts) se lisent mais ne se découpent pas.
+    /// </summary>
+    public static FrozenSet<string> CuttableExtensions { get; } = Create(
+        ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".webm", ".flv", ".mpg", ".mpeg", ".ts", ".m4v");
 
     /// <summary>Toutes les extensions gérées, dans l'ordre vidéo, animation, audio, image.</summary>
     public static IReadOnlyList<string> AllExtensions { get; } =
@@ -66,7 +81,8 @@ public static class MediaFormats
         GetKind(pathOrFileName) != MediaKind.Unsupported && !IsTemporaryOrPartial(pathOrFileName);
 
     /// <summary>Vrai pour une vidéo que le Cut peut découper.</summary>
-    public static bool IsCuttable(string path) => GetKind(path) == MediaKind.Video;
+    public static bool IsCuttable(string path) =>
+        GetKind(path) == MediaKind.Video && CuttableExtensions.Contains(Path.GetExtension(path));
 
     /// <summary>
     /// Fichiers temporaires ou en cours d'écriture, toujours ignorés : <c>.tmp</c>, <c>.part</c>,

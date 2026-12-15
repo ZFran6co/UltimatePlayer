@@ -88,6 +88,59 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <!--
+    Grandes flèches latérales (précédent / suivant), à la manière de Films et TV : icône blanche sur un fond à peine
+    translucide ; au survol, l'icône passe en fondu au bleu d'accent (deux icônes superposées dont on anime l'opacité).
+  -->
+  <Style x:Key="SideArrowButton" TargetType="ButtonBase">
+    <Setter Property="Background" Value="#14000000" />
+    <Setter Property="FontFamily" Value="{StaticResource Font.Icons}" />
+    <Setter Property="FontSize" Value="30" />
+    <Setter Property="Width" Value="60" />
+    <Setter Property="Height" Value="110" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ButtonBase">
+          <Border x:Name="Plate" Background="{TemplateBinding Background}" CornerRadius="10">
+            <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Grid.Effect>
+                <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.55" Color="Black" />
+              </Grid.Effect>
+              <ContentPresenter x:Name="WhiteGlyph" TextElement.Foreground="{StaticResource Brush.OnVideo}" />
+              <ContentPresenter x:Name="AccentGlyph" TextElement.Foreground="{DynamicResource Brush.Accent}" Opacity="0" />
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Trigger.EnterActions>
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="AccentGlyph" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                    <DoubleAnimation Storyboard.TargetName="WhiteGlyph" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </Trigger.EnterActions>
+              <Trigger.ExitActions>
+                <BeginStoryboard>
+                  <Storyboard>
+                    <DoubleAnimation Storyboard.TargetName="AccentGlyph" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2" />
+                    <DoubleAnimation Storyboard.TargetName="WhiteGlyph" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" />
+                  </Storyboard>
+                </BeginStoryboard>
+              </Trigger.ExitActions>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Plate" Property="Background" Value="#33000000" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="IconToggleButton" TargetType="ToggleButton" BasedOn="{StaticResource IconButton}">
     <Style.Triggers>
       <Trigger Property="IsChecked" Value="True">

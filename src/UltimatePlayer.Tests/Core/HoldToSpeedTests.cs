@@ -51,11 +51,15 @@ public class HoldToSpeedTests
             Controller.BoostEnded += (_, _) => BoostEnds++;
         }
 
+        public List<SwipeDirection> Swipes { get; } = [];
+
         public void Hold(int ms)
         {
             Controller.Press();
             Timer.AdvanceMs(ms);
         }
+
+        public void Subscribe() => Controller.Swiped += (_, direction) => Swipes.Add(direction);
     }
 
     [Fact]
@@ -247,5 +251,131 @@ public class HoldToSpeedTests
         Assert.Equal(0.5, rig.Player.Speed);
         Assert.Equal(20, rig.Boosts);
         Assert.Equal(20, rig.BoostEnds);
+    }
+
+    // ----- Glissement horizontal -----
+
+    private static Rig SwipeRig(double speed = 1.0, bool playing = true)
+    {
+        var rig = new Rig(speed, playing);
+        rig.Subscribe();
+        return rig;
+    }
+
+    [Fact]
+    public void Glisser_vers_la_droite_demande_le_fichier_suivant_une_seule_fois()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300);
+        rig.Timer.AdvanceMs(60);
+        rig.Controller.Move(540, 305);
+        rig.Controller.Move(600, 310);
+        rig.Controller.Move(700, 312);
+        rig.Controller.Move(900, 320);
+        rig.Controller.Release();
+
+        Assert.Equal([SwipeDirection.Next], rig.Swipes);
+        Assert.Equal(0, rig.ShortClicks); // pas de pause
+        Assert.Equal(0, rig.Boosts);
+        Assert.Empty(rig.Player.History);
+        Assert.Equal(HoldState.Idle, rig.Controller.State);
+    }
+
+    [Fact]
+    public void Glisser_vers_la_gauche_demande_le_fichier_precedent()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300);
+        rig.Controller.Move(380, 290);
+        rig.Controller.Release();
+        Assert.Equal([SwipeDirection.Previous], rig.Swipes);
+    }
+
+    [Fact]
+    public void Un_simple_clic_ou_un_tremblement_ne_change_pas_de_fichier()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300);
+        rig.Controller.Move(506, 304); // moins de 10 unités
+        rig.Timer.AdvanceMs(100);
+        rig.Controller.Release();
+        Assert.Empty(rig.Swipes);
+        Assert.Equal(1, rig.ShortClicks);
+    }
+
+    [Fact]
+    public void Un_maintien_sans_deplacement_significatif_active_toujours_le_2x()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300);
+        rig.Controller.Move(504, 297);
+        rig.Timer.AdvanceMs(250);
+        Assert.Equal(HoldState.Holding, rig.Controller.State);
+        Assert.Equal(2.0, rig.Player.Speed);
+
+        // Le 2x est enclenché : un déplacement ensuite ne change pas de fichier.
+        rig.Controller.Move(900, 300);
+        Assert.Empty(rig.Swipes);
+        rig.Controller.Release();
+        Assert.Equal(1.0, rig.Player.Speed);
+    }
+
+    [Fact]
+    public void Un_deplacement_avant_le_delai_empeche_le_2x()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300);
+        rig.Controller.Move(530, 300); // 30 unités : geste, mais pas encore 80
+        rig.Timer.AdvanceMs(1000);
+        Assert.Equal(HoldState.Dragging, rig.Controller.State);
+        Assert.Equal(0, rig.Boosts);
+        rig.Controller.Release();
+        Assert.Equal(0, rig.ShortClicks);
+        Assert.Empty(rig.Swipes);
+    }
+
+    [Fact]
+    public void Un_glissement_surtout_vertical_ne_change_pas_de_fichier()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300);
+        rig.Controller.Move(590, 400); // 90 horizontal, 100 vertical
+        rig.Controller.Release();
+        Assert.Empty(rig.Swipes);
+        Assert.Equal(0, rig.ShortClicks);
+    }
+
+    [Fact]
+    public void Le_second_clic_d_un_double_clic_ne_glisse_pas()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(2, 500, 300);
+        rig.Controller.Move(900, 300);
+        rig.Controller.Release();
+        Assert.Empty(rig.Swipes);
+        Assert.Equal(1, rig.DoubleClicks);
+    }
+
+    [Fact]
+    public void Sans_glissement_autorise_les_deplacements_sont_ignores()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300, allowSwipe: false);
+        rig.Controller.Move(900, 300);
+        rig.Timer.AdvanceMs(250);
+        Assert.Empty(rig.Swipes);
+        Assert.Equal(HoldState.Holding, rig.Controller.State);
+    }
+
+    [Fact]
+    public void L_annulation_pendant_un_geste_revient_au_repos_sans_clic()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300);
+        rig.Controller.Move(540, 300);
+        rig.Controller.Cancel();
+        Assert.Equal(HoldState.Idle, rig.Controller.State);
+        Assert.Equal(0, rig.ShortClicks);
+        Assert.Empty(rig.Player.History);
     }
 }
