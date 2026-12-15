@@ -154,6 +154,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: CHANGELOG.md
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v7
         with:
           pattern: UltimatePlayer-*
@@ -171,5 +176,20 @@ jobs:
         run: |
           prerelease=""
           if [[ "$TAG" == *-* ]]; then prerelease="--prerelease"; fi
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "UltimatePlayer ${TAG#v}" $prerelease \
-            --notes "Installateur (par utilisateur, sans droits administrateur), version portable (sans associations de fichiers) et empreintes SHA-256. Application non signée : Windows SmartScreen peut afficher un avertissement au premier lancement (« Informations complémentaires » puis « Exécuter quand même »)."
+          # Notes : section de CHANGELOG.md dont le titre commence par l'étiquette, puis le rappel d'installation.
+          awk -v tag="## $TAG" '$0 == tag || index($0, tag " ") == 1 { found = 1; next } found && /^## / { exit } found { print }' CHANGELOG.md > notes.md
+          if [[ ! -s notes.md ]]; then echo "::warning::Aucune section « ## $TAG » dans CHANGELOG.md"; fi
+          {
+            echo
+            echo "---"
+            echo
+            echo "Installateur (par utilisateur, sans droits administrateur), version portable (sans associations de fichiers) et empreintes SHA-256. Application non signée : Windows SmartScreen peut afficher un avertissement au premier lancement (« Informations complémentaires » puis « Exécuter quand même »)."
+          } >> notes.md
+          cat notes.md
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Release déjà créée à la main sur GitHub (ce qui a créé l'étiquette) : on la complète.
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "UltimatePlayer ${TAG#v}" $prerelease --notes-file notes.md
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "UltimatePlayer ${TAG#v}" $prerelease --notes-file notes.md
+          fi
