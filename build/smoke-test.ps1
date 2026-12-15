@@ -27,7 +27,24 @@ function Save-Screenshot([string] $Path) {
     try {
         $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
         $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
-        Write-Host "Capture : $Path"
+
+        # Résumé chiffré de la capture (lisible dans le journal de la CI) : une fenêtre restée noire
+        # ou un écran uniforme donne très peu de couleurs distinctes.
+        $colors = New-Object 'System.Collections.Generic.HashSet[int]'
+        $bright = 0
+        $samples = 0
+        for ($y = 0; $y -lt 60; $y++) {
+            for ($x = 0; $x -lt 80; $x++) {
+                $c = $bitmap.GetPixel([int](($x + 0.5) * $bitmap.Width / 80), [int](($y + 0.5) * $bitmap.Height / 60))
+                [void] $colors.Add((($c.R -shr 4) -shl 8) -bor (($c.G -shr 4) -shl 4) -bor ($c.B -shr 4))
+                if ((0.299 * $c.R + 0.587 * $c.G + 0.114 * $c.B) -gt 40) { $bright++ }
+                $samples++
+            }
+        }
+
+        $summary = "Capture $([System.IO.Path]::GetFileName($Path)) : $($bitmap.Width)x$($bitmap.Height), $($colors.Count) couleurs distinctes (échantillon 80x60), $([math]::Round(100 * $bright / $samples)) % de pixels non sombres"
+        Write-Host "::notice::$summary"
+        return [pscustomobject]@{ Colors = $colors.Count; Summary = $summary }
     }
     finally {
         $graphics.Dispose()
@@ -66,7 +83,8 @@ if ($main.HasExited) {
     $failures.Add("L'application s'est arrêtée (code $($main.ExitCode)).")
 }
 else {
-    Save-Screenshot (Join-Path $OutDir '01-video.png')
+    $videoShot = Save-Screenshot (Join-Path $OutDir '01-video.png')
+    if ($videoShot.Colors -lt 12) { $failures.Add("Capture vidéo presque uniforme ($($videoShot.Summary)) : l'image n'est probablement pas affichée.") }
 
     $second = Start-Process -FilePath $exe -ArgumentList "`"$photo`"" -PassThru
     if (-not $second.WaitForExit(15000)) {
@@ -75,7 +93,8 @@ else {
     }
 
     Start-Sleep -Seconds 4
-    Save-Screenshot (Join-Path $OutDir '02-photo.png')
+    $photoShot = Save-Screenshot (Join-Path $OutDir '02-photo.png')
+    if ($photoShot.Colors -lt 12) { $failures.Add("Capture photo presque uniforme ($($photoShot.Summary)) : la photo n'est probablement pas affichée.") }
     if ($main.HasExited) {
         $failures.Add("L'application s'est arrêtée après l'ouverture de la photo (code $($main.ExitCode)).")
     }

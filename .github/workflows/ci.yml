@@ -117,7 +117,7 @@ jobs:
           $zip = "artifacts/dist/UltimatePlayer-$version-portable-x64.zip"
           Compress-Archive -Path artifacts/publish/* -DestinationPath $zip -CompressionLevel Optimal
           Push-Location artifacts/dist
-          Get-ChildItem -File -Exclude SHA256SUMS.txt | ForEach-Object {
+          Get-ChildItem -Path . -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object {
             "{0}  {1}" -f (Get-FileHash $_.Name -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
           } | Set-Content -Path SHA256SUMS.txt -Encoding ascii
           Get-Content SHA256SUMS.txt

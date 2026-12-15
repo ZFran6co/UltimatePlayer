@@ -83,15 +83,18 @@
             <Trigger Property="IsEnabled" Value="False">
               <Setter Property="Opacity" Value="0.35" />
             </Trigger>
-            <Trigger Property="ToggleButton.IsChecked" Value="True">
-              <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
-            </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
   </Style>
-  <Style x:Key="IconToggleButton" TargetType="ToggleButton" BasedOn="{StaticResource IconButton}" />
+  <Style x:Key="IconToggleButton" TargetType="ToggleButton" BasedOn="{StaticResource IconButton}">
+    <Style.Triggers>
+      <Trigger Property="IsChecked" Value="True">
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
 
   <!-- Bouton texte des panneaux et fenêtres. -->
   <Style x:Key="TextButton" TargetType="Button">

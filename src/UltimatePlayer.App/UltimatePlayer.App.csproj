@@ -19,9 +19,14 @@
     <!-- Seules les bibliothèques natives LibVLC x64 sont copiées. -->
     <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
     <VlcWindowsX64Enabled>true</VlcWindowsX64Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);CA1001;CA2000;CA1812;CA1416;CA1508;CA1062</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Bibliothèques LibVLC copiées : cœur, HRTF et modules ; les scripts Lua ne servent pas (option no-lua). -->
+    <VlcWindowsX64IncludeFiles Include="libvlc.%2A;libvlccore.%2A;hrtfs\%2A%2A;plugins\%2A%2A" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="LibVLCSharp" />
