@@ -768,12 +768,19 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     private void OnEngineFirstFrame(object? sender, EventArgs e)
     {
-        _perf.FirstFrame();
-
         // Le volume et la vitesse sont réappliqués : la sortie audio est recréée à chaque média.
         _engine.SetVolume(Volume);
         ApplyMute();
         _engine.SetRate(Speed);
+
+        // Le moteur signale aussi le démarrage de la lecture (seule « première image » d'un son) ;
+        // pour une vidéo, la première image est la création de la sortie vidéo, qui arrive ensuite.
+        if (Mode == DisplayMode.Video && !_engine.HasVideo)
+        {
+            return;
+        }
+
+        _perf.FirstFrame();
         ContentShown?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1335,6 +1342,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     /// <summary>Étape du démarrage, pour le journal des performances.</summary>
     internal void PerfMilestone(string what) => _perf.Milestone(what);
+
+    /// <summary>Fenêtre et contrôles prêts : les gels suivants ne sont plus attribués au démarrage.</summary>
+    internal event EventHandler? StartupCompleted;
+
+    internal void StartupFinished() => StartupCompleted?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Version lisible (celle de l'étiquette Git, sans l'empreinte du commit).</summary>
     internal static string GetDisplayVersion()

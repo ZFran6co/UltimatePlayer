@@ -113,10 +113,13 @@ public partial class MainWindow : Window
         }
 
         // Le propriétaire doit être déjà affiché : la fenêtre des contrôles suit alors ses déplacements et sa réduction.
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         _overlay = new PlayerOverlay(_vm, this) { Owner = this };
+        var built = stopwatch.Elapsed;
         _overlay.Show();
         AlignOverlay();
-        _vm.PerfMilestone("contrôles affichés");
+        _vm.PerfMilestone($"contrôles affichés (construction {built.TotalMilliseconds:0} ms, affichage {(stopwatch.Elapsed - built).TotalMilliseconds:0} ms)");
+        _vm.StartupFinished();
     }
 
     private void OnStateChanged(object? sender, EventArgs e)
