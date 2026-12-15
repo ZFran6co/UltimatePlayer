@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Threading;
 using UltimatePlayer.App.Infrastructure;
 using UltimatePlayer.App.Interop;
 using UltimatePlayer.App.ViewModels;
@@ -20,19 +19,15 @@ public partial class MainWindow : Window
     private readonly PlayerViewModel _vm;
     private readonly SettingsService _settings;
     private PlayerOverlay? _overlay;
-    private DispatcherTimer? _overlayFallback;
-    private bool _overlayScheduled;
-    private readonly bool _fileToOpen;
+    private bool _videoAttached;
     private bool _fullscreen;
     private WindowState _stateBeforeFullscreen = WindowState.Normal;
     private bool _closing;
 
-    /// <param name="fileToOpen">Un fichier sera ouvert juste après l'affichage (lancement depuis l'Explorateur).</param>
-    public MainWindow(PlayerViewModel vm, SettingsService settings, bool fileToOpen)
+    public MainWindow(PlayerViewModel vm, SettingsService settings)
     {
         _vm = vm;
         _settings = settings;
-        _fileToOpen = fileToOpen;
         InitializeComponent();
         DataContext = vm;
         RestorePlacement(settings.Current.Window);
@@ -40,7 +35,7 @@ public partial class MainWindow : Window
         VideoHost.HandleReady += (_, _) =>
         {
             _vm.PerfMilestone("surface vidéo prête");
-            _vm.AttachVideoOutput(VideoHost.VideoHandle);
+            StartVideoWhenReady();
         };
         Root.SizeChanged += (_, e) =>
         {
@@ -79,34 +74,24 @@ public partial class MainWindow : Window
         _vm.PerfMilestone("fenêtre chargée");
         _vm.SetViewportSize(Root.ActualWidth, Root.ActualHeight);
         Activate();
-
-        // Les contrôles (fenêtre lourde à construire) attendent la première image, pour ne pas la retarder.
-        // Sans fichier à ouvrir, ils sont construits tout de suite ; une minuterie couvre les ouvertures lentes.
-        // « Loaded » survient pendant Show(), avant l'ouverture du fichier : l'état du modèle ne suffit pas à décider.
-        if (!_fileToOpen || _vm.HasError)
-        {
-            ScheduleOverlay();
-            return;
-        }
-
-        _vm.ContentShown += OnContentShown;
-        _overlayFallback = new DispatcherTimer(TimeSpan.FromSeconds(1.5), DispatcherPriority.Background, (_, _) => ScheduleOverlay(), Dispatcher);
+        StartVideoWhenReady();
     }
 
-    private void OnContentShown(object? sender, EventArgs e) => ScheduleOverlay();
-
-    private void ScheduleOverlay()
+    /// <summary>
+    /// Affiche les contrôles, puis seulement ensuite confie la surface vidéo à LibVLC (qui démarre alors la lecture en attente).
+    /// Cet ordre est voulu : afficher la fenêtre transparente pendant que LibVLC crée sa sortie vidéo dans la fenêtre
+    /// principale a figé l'interface jusqu'à 17 s sur le runner Windows de la CI.
+    /// </summary>
+    private void StartVideoWhenReady()
     {
-        _vm.ContentShown -= OnContentShown;
-        _overlayFallback?.Stop();
-        _overlayFallback = null;
-        if (_overlayScheduled)
+        if (!IsLoaded || VideoHost.VideoHandle == IntPtr.Zero || _videoAttached || _closing)
         {
             return;
         }
 
-        _overlayScheduled = true;
-        Dispatcher.BeginInvoke(DispatcherPriority.Background, CreateOverlay);
+        CreateOverlay();
+        _videoAttached = true;
+        _vm.AttachVideoOutput(VideoHost.VideoHandle);
     }
 
     private void CreateOverlay()
@@ -252,8 +237,6 @@ public partial class MainWindow : Window
             _settings.Update(s => s.Window = new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, maximized));
         }
 
-        _overlayFallback?.Stop();
-        _vm.ContentShown -= OnContentShown;
         _overlay?.CloseForShutdown();
     }
 

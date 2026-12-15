@@ -134,11 +134,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     /// <summary>Plein écran demandé (double-clic, touche F, bouton) : la fenêtre bascule.</summary>
     public event EventHandler? FullscreenToggleRequested;
 
-    /// <summary>
-    /// Quelque chose est visible : première image d'un média, photo, message d'erreur ou écran vide.
-    /// La fenêtre principale attend ce signal pour construire les contrôles, sans retarder la première image.
-    /// </summary>
-    public event EventHandler? ContentShown;
 
     public CutViewModel Cut { get; }
 
@@ -668,7 +663,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         PositionLabel = string.Empty;
         UpdateNavigation();
         UpdatePins();
-        ContentShown?.Invoke(this, EventArgs.Empty);
         if (message is not null)
         {
             ShowToast(message, 5);
@@ -781,7 +775,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         }
 
         _perf.FirstFrame();
-        ContentShown?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnEngineEndReached(object? sender, EventArgs e)
@@ -832,7 +825,6 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         IsPlaying = false;
         DisplayKeepAlive.Set(false);
         UpdatePins();
-        ContentShown?.Invoke(this, EventArgs.Empty);
     }
 
     private void ClearError()
