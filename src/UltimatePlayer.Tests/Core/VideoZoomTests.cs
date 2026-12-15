@@ -6,21 +6,21 @@ namespace UltimatePlayer.Tests.Core;
 public class VideoZoomTests
 {
     /// <summary>Vidéo 1920×1080 dans une zone de 1600×900 : l'image entière occupe toute la zone.</summary>
-    private static VideoZoom Full()
+    private static VideoZoom Full() => Make(1600, 900, 1920, 1080);
+
+    private static VideoZoom Make(double viewportWidth, double viewportHeight, int videoWidth, int videoHeight, int sarNum = 1, int sarDen = 1)
     {
         var zoom = new VideoZoom();
-        zoom.SetViewport(1600, 900);
-        zoom.SetVideo(1920, 1080);
+        zoom.SetViewport(viewportWidth, viewportHeight);
+        zoom.SetVideo(videoWidth, videoHeight, sarNum, sarDen);
         return zoom;
     }
 
-    /// <summary>Point de l'image (en pixels source) affiché à la position (x, y) de la zone.</summary>
-    private static (double X, double Y) SourceUnder(VideoZoom zoom, double x, double y)
+    /// <summary>Point de l'image (fractions) affiché à la position (x, y) de la zone.</summary>
+    private static (double U, double V) ImagePointUnder(VideoZoom zoom, double x, double y)
     {
-        var rect = zoom.DisplayRect();
-        var u = (x - rect.X) / rect.Width;
-        var v = (y - rect.Y) / rect.Height;
-        return ((zoom.OffsetX + (u / zoom.Zoom)) * 1920, (zoom.OffsetY + (v / zoom.Zoom)) * 1080);
+        var image = zoom.ImageRect();
+        return ((x - image.X) / image.Width, (y - image.Y) / image.Height);
     }
 
     [Fact]
@@ -29,13 +29,13 @@ public class VideoZoomTests
         foreach (var (x, y) in new[] { (300.0, 450.0), (1400.0, 800.0), (800.0, 450.0), (650.0, 200.0) })
         {
             var zoom = Full();
-            var before = SourceUnder(zoom, x, y);
+            var before = ImagePointUnder(zoom, x, y);
             foreach (var step in new[] { 1.25, 1.5, 2.0, 3.0 })
             {
                 Assert.True(zoom.ZoomAt(x, y, step));
-                var after = SourceUnder(zoom, x, y);
-                Assert.Equal(before.X, after.X, 6);
-                Assert.Equal(before.Y, after.Y, 6);
+                var after = ImagePointUnder(zoom, x, y);
+                Assert.Equal(before.U, after.U, 6);
+                Assert.Equal(before.V, after.V, 6);
             }
         }
     }
@@ -51,6 +51,57 @@ public class VideoZoomTests
         Assert.Equal(120, crop.X); // zone visible collée à gauche, pas centrée (480)
         Assert.Equal(270, crop.Y);
         Assert.Equal("960x540+120+270", crop.ToGeometry());
+    }
+
+    [Fact]
+    public void Image_plus_large_que_l_ecran_aucune_bande_noire_des_qu_elle_deborde()
+    {
+        // Vidéo 16:9 sur un écran 16:10 : à 100 %, bandes en haut et en bas.
+        var zoom = Make(1600, 1000, 1920, 1080);
+        Assert.Equal(new ViewRect(0, 50, 1600, 900), zoom.DisplayRect());
+
+        // À 125 %, l'image (2000×1125) déborde dans les deux sens : elle remplit tout l'écran.
+        zoom.ZoomAt(800, 500, 1.25);
+        var image = zoom.ImageRect();
+        Assert.True(image.X <= 0 && image.Y <= 0 && image.X + image.Width >= 1600 && image.Y + image.Height >= 1000);
+        var crop = zoom.Crop()!.Value;
+        Assert.Equal(1600.0 / 1000.0, (double)crop.Width / crop.Height, 2); // mêmes proportions que l'écran : rien à combler
+
+        // Même tout au bord, l'image couvre encore tout l'écran.
+        zoom.PanBy(-50_000, -50_000);
+        image = zoom.ImageRect();
+        Assert.Equal(1600 - image.Width, image.X, 6);
+        Assert.Equal(1000 - image.Height, image.Y, 6);
+        Assert.Equal(1.0, zoom.Visible().Right, 9);
+        Assert.Equal(1.0, zoom.Visible().Bottom, 9);
+    }
+
+    [Fact]
+    public void Tant_qu_elle_ne_deborde_pas_dans_un_sens_l_image_reste_centree_dans_ce_sens()
+    {
+        // 16:9 sur 16:10 à 105 % : 1680×945, ne déborde que horizontalement.
+        var zoom = Make(1600, 1000, 1920, 1080);
+        zoom.ZoomAt(100, 100, 1.05);
+        var image = zoom.ImageRect();
+        Assert.Equal((1000 - image.Height) / 2, image.Y, 6);
+        Assert.False(zoom.PanBy(0, 300)); // rien à parcourir verticalement
+        Assert.Equal(0, zoom.Visible().Top, 9);
+        Assert.Equal(1, zoom.Visible().Bottom, 9);
+    }
+
+    [Fact]
+    public void Video_verticale_bandes_laterales_tant_que_l_image_est_moins_large_que_l_ecran()
+    {
+        // 1080×1920 dans 1600×900 : image de 506×900 au centre.
+        var zoom = Make(1600, 900, 1080, 1920);
+        zoom.ZoomAt(800, 450, 2.0);
+        var region = zoom.Visible();
+        Assert.Equal(0, region.Left, 9);
+        Assert.Equal(1, region.Right, 9);
+        Assert.Equal(0.5, region.Height, 6);
+        Assert.False(zoom.PanBy(500, 0));
+        Assert.True(zoom.PanBy(0, 10_000));
+        Assert.Equal(0, zoom.Visible().Top, 9);
     }
 
     [Fact]
@@ -79,9 +130,9 @@ public class VideoZoomTests
     }
 
     [Fact]
-    public void Retour_progressif_a_100_pour_cent_et_image_entiere()
+    public void Retour_progressif_a_100_pour_cent_et_cadrage_d_origine()
     {
-        var zoom = Full();
+        var zoom = Make(1600, 1000, 1920, 1080);
         zoom.ZoomAt(1500, 850, 2.0);
         Assert.True(zoom.IsZoomed);
         var z = zoom.Zoom;
@@ -92,17 +143,16 @@ public class VideoZoomTests
         }
 
         Assert.False(zoom.IsZoomed);
-        Assert.Equal(0, zoom.OffsetX);
-        Assert.Equal(0, zoom.OffsetY);
+        Assert.Equal(zoom.DisplayRect(), zoom.ImageRect());
         Assert.Null(zoom.Crop());
         Assert.Equal("100 %", zoom.Percent);
     }
 
     [Fact]
-    public void Le_deplacement_reste_dans_l_image()
+    public void Tous_les_bords_de_l_image_sont_accessibles()
     {
         var zoom = Full();
-        zoom.ZoomAt(800, 450, 2.0); // zone visible centrée : 480..1440 × 270..810
+        zoom.ZoomAt(800, 450, 2.0);
         Assert.True(zoom.PanBy(10_000, 10_000)); // l'image suit la souris vers le bas à droite : on voit le haut gauche
         var crop = zoom.Crop()!.Value;
         Assert.Equal(0, crop.X);
@@ -124,36 +174,52 @@ public class VideoZoomTests
     }
 
     [Fact]
-    public void Les_bandes_noires_sont_prises_en_compte()
+    public void Mini_carte_la_zone_visible_suit_le_zoom_et_le_deplacement()
     {
-        // Vidéo 4:3 (1440×1080) dans une zone 16:9 : image de 1200×900 centrée, bandes de 200 de chaque côté.
-        var zoom = new VideoZoom();
-        zoom.SetViewport(1600, 900);
-        zoom.SetVideo(1440, 1080);
-        var rect = zoom.DisplayRect();
-        Assert.Equal(new ViewRect(200, 0, 1200, 900), rect);
+        var zoom = Full();
+        zoom.ZoomAt(800, 450, 2.0);
+        var region = zoom.Visible();
+        Assert.Equal(0.5, region.Width, 9);
+        Assert.Equal(0.5, region.Height, 9);
+        Assert.Equal(0.25, region.Left, 9);
 
-        // Curseur sur le bord gauche de l'image : la zone visible reste collée à gauche.
-        zoom.ZoomAt(200, 450, 2.0);
-        Assert.Equal(0, zoom.Crop()!.Value.X);
+        zoom.ZoomAt(800, 450, 4.0);
+        Assert.Equal(0.25, zoom.Visible().Width, 9); // plus petit à mesure que le zoom grandit
 
-        // Curseur dans la bande noire de droite : traité comme le bord droit de l'image.
-        zoom.Reset();
-        zoom.ZoomAt(1590, 450, 2.0);
-        var crop = zoom.Crop()!.Value;
-        Assert.Equal(1440 - crop.Width, crop.X);
+        Assert.True(zoom.CenterOn(0.1, 0.9)); // clic sur la mini-carte, en bas à gauche
+        region = zoom.Visible();
+        Assert.Equal(0, region.Left, 9); // borné au bord gauche (0,1 − 0,125 < 0)
+        Assert.Equal(1, region.Bottom, 9);
+
+        Assert.True(zoom.CenterOn(0.5, 0.5));
+        Assert.Equal((0.5, 0.5), zoom.VisibleCenter());
+    }
+
+    [Fact]
+    public void Passer_en_plein_ecran_garde_le_meme_point_au_centre()
+    {
+        var zoom = Full();
+        zoom.ZoomAt(400, 300, 3.0);
+        var center = zoom.VisibleCenter();
+        zoom.SetViewport(1920, 1200);
+        var after = zoom.VisibleCenter();
+        Assert.Equal(center.U, after.U, 6);
+        Assert.Equal(center.V, after.V, 6);
+        Assert.Equal(3.0, zoom.Zoom);
     }
 
     [Fact]
     public void Pixels_non_carres_les_proportions_affichees_sont_respectees()
     {
         // DVD 720×576 en 16:9 (SAR 64:45) : image affichée de proportions 16:9.
-        var zoom = new VideoZoom();
-        zoom.SetViewport(1600, 900);
-        zoom.SetVideo(720, 576, 64, 45);
+        var zoom = Make(1600, 900, 720, 576, 64, 45);
         var rect = zoom.DisplayRect();
         Assert.Equal(1600, rect.Width, 3);
         Assert.Equal(900, rect.Height, 3);
+        zoom.ZoomAt(800, 450, 2.0);
+        var crop = zoom.Crop()!.Value;
+        Assert.Equal(360, crop.Width);
+        Assert.Equal(288, crop.Height);
     }
 
     [Fact]

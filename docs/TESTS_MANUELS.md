@@ -4,6 +4,40 @@
 
 Pour les mesures de temps : activer **Réglages, Diagnostic, Journal de performance**. Chaque ouverture écrit alors une ligne `Perf ouverture → première image : … ms` dans le journal.
 
+## Version 0.3 (vitesse, plein écran, zoom)
+
+Nouveautés et corrections de la version 0.3. La CI Windows en vérifie une partie automatiquement (`build/ui-test.ps1`) ; le son, le ressenti et l'aspect se jugent ici.
+
+**Test 8 — Retour de x2 à x1** (casque ou haut-parleurs, clip avec du mouvement et de la parole)
+- [ ] Maintenir le clic gauche (x2) quelques secondes, relâcher : la lecture continue **en avant**, sans revenir en arrière, sans rejouer un passage, sans image abîmée.
+- [ ] Le refaire dix fois de suite, à des moments différents : même résultat à chaque fois ; le son reste synchronisé avec l'image.
+- [ ] Noter ce que l'on entend juste après chaque relâchement : un **court silence** (quelques dixièmes de seconde) est attendu ; un son déformé, un écho ou un retour en arrière ne le sont pas.
+- [ ] Même chose avec les touches 0 à 3 et avec le menu des vitesses.
+- [ ] Si le court silence gêne : refaire le test avec `"speedChangeResync": false` (voir [DECODAGE.md](DECODAGE.md)) et dire lequel est préférable.
+
+**Test 9 — Barre du bas et menu des vitesses**
+- [ ] À gauche de la barre : un bouton « x1 », la roue dentée juste à côté ; à droite : le bouton plein écran.
+- [ ] Clic sur « x1 » : un petit menu s'ouvre (0,25x à 4x, dont 2,5x), la vitesse en cours est cochée.
+- [ ] Choisir 1,5x : appliqué tout de suite, le menu se ferme, le bouton affiche « x1,5 », la lecture ne s'arrête pas.
+- [ ] Rouvrir le menu puis cliquer ailleurs (sur la vidéo) : le menu se ferme, sans pause.
+- [ ] Pendant un maintien du clic, le bouton affiche « x2 », puis revient à la vitesse choisie au relâchement.
+
+**Test 10 — Plein écran : barre de fenêtre**
+- [ ] En plein écran, amener la souris tout en haut de l'écran : une barre apparaît par-dessus la vidéo avec le nom du clip, Réduire, Quitter le plein écran et Fermer. La vidéo ne bouge pas, ne change pas de taille, continue de jouer.
+- [ ] Éloigner la souris : la barre disparaît après un court instant ; elle n'apparaît pas au milieu de l'écran ni en mode fenêtré.
+- [ ] Réduire : la fenêtre se réduit ; la rouvrir depuis la barre des tâches : retour en plein écran.
+- [ ] Quitter le plein écran : la fenêtre retrouve sa taille d'avant. Fermer : l'application se ferme normalement.
+- [ ] Les contrôles du bas, les flèches et le clic droit fonctionnent comme avant pendant que la barre est visible.
+
+**Test 11 — Zoom sans bandes noires et mini-carte**
+- [ ] Vidéo 16:9 dans une fenêtre plus haute (ou en plein écran sur un écran 16:10 ou 4:3) : à 150 %, l'image remplit toute la zone ; plus de bandes noires en haut et en bas.
+- [ ] À 200 % et plus : se déplacer jusqu'aux quatre bords (bouton central ou clic gauche maintenu) ; tout le contenu est accessible, le mouvement s'arrête net au bord, sans zone vide ni déformation.
+- [ ] Vidéo verticale (téléphone) : même chose, sans déformation.
+- [ ] Une mini-carte apparaît en bas à droite dès que le zoom dépasse 100 % : image entière en miniature, rectangle bleu de la zone visible qui suit les déplacements en direct.
+- [ ] Clic sur la mini-carte : la vue s'y déplace en douceur. Glisser le rectangle : la vue suit. Bouton « 100 % » : retour à l'image entière, la mini-carte disparaît.
+- [ ] La mini-carte disparaît aussi avec un clic droit simple (HUD masqué) et au clip suivant (qui s'ouvre à 100 %).
+- [ ] Changer de vitesse pendant le zoom : le zoom ne bouge pas.
+
 ## Version 0.2 (corrections et améliorations)
 
 Ces tests couvrent les nouveautés de la version 0.2. La CI Windows en exécute automatiquement une partie (`build/ui-test.ps1`, voir [STATUT.md](STATUT.md)) : ici, il s'agit de les refaire à la main, avec le ressenti, le son et un vrai bureau Windows.

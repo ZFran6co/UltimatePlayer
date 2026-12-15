@@ -81,6 +81,11 @@ public sealed partial class PlayerViewModel
         _viewportHeight = Math.Max(1, height);
         _viewport.SetViewport(_viewportWidth, _viewportHeight);
         _videoZoom.SetViewport(_viewportWidth, _viewportHeight);
+        if (_videoZoom.IsZoomed)
+        {
+            ApplyCrop(); // Fenêtre redimensionnée ou plein écran : la partie visible suit la nouvelle forme, sans bandes.
+        }
+
         ApplyViewport();
     }
 

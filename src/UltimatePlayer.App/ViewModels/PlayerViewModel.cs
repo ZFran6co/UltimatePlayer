@@ -217,8 +217,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     /// <summary>Vitesse effective du lecteur (2x pendant un maintien du clic).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SpeedText), nameof(IsSpeedBadgeVisible), nameof(IsPersistentBadgeVisible))]
+    [NotifyPropertyChangedFor(nameof(SpeedText), nameof(SpeedButtonText), nameof(IsSpeedBadgeVisible), nameof(IsPersistentBadgeVisible))]
     private double _speed = PlaybackSpeeds.Normal;
+
+    /// <summary>Bouton de vitesse de la barre de lecture : la vitesse réellement active (« x1 », « x2 » pendant le maintien).</summary>
+    public string SpeedButtonText => PlaybackSpeeds.FormatButton(Speed);
 
     /// <summary>Vitesse choisie par l'utilisateur (celle qui sera rétablie après un maintien).</summary>
     [ObservableProperty]
@@ -1095,7 +1098,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         FullscreenToggleRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    partial void OnIsFullscreenChanged(bool value) => _hold.Cancel();
+    partial void OnIsFullscreenChanged(bool value)
+    {
+        _hold.Cancel();
+        if (!value)
+        {
+            HideWindowBar();
+        }
+    }
 
     /// <summary>Action explicite (clavier, clic) : les contrôles réapparaissent.</summary>
     public void UserActivity() => _autoHide.Activity();
@@ -1125,6 +1135,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     {
         IsQuickMenuOpen = false;
         IsSpeedMenuOpen = true;
+    }
+
+    /// <summary>Bouton « x1 » : ouvre ou ferme le menu des vitesses.</summary>
+    [RelayCommand]
+    private void ToggleSpeedMenu()
+    {
+        var open = !IsSpeedMenuOpen;
+        CloseMenus();
+        IsSpeedMenuOpen = open && IsMediaMode;
     }
 
     [RelayCommand]

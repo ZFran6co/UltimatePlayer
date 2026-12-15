@@ -8,7 +8,10 @@ public class PlaybackTests
     [Fact]
     public void Les_vitesses_proposees_sont_celles_du_cahier_des_charges()
     {
-        Assert.Equal([0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 3.0, 4.0], PlaybackSpeeds.All);
+        Assert.Equal([0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0], PlaybackSpeeds.All);
+        Assert.Equal("x1", PlaybackSpeeds.FormatButton(1.0));
+        Assert.Equal("x1,5", PlaybackSpeeds.FormatButton(1.5));
+        Assert.Equal("x0,25", PlaybackSpeeds.FormatButton(0.25));
     }
 
     [Theory]

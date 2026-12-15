@@ -141,6 +141,63 @@
     </Setter>
   </Style>
 
+  <!-- Bouton de vitesse de la barre de lecture (« x1 ») : même allure que les boutons-icônes, texte en accent hors 1x. -->
+  <Style x:Key="SpeedButton" TargetType="ButtonBase" BasedOn="{StaticResource IconButton}">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Text}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Width" Value="Auto" />
+    <Setter Property="MinWidth" Value="46" />
+    <Setter Property="Padding" Value="10,0" />
+  </Style>
+
+  <!-- Boutons de la barre de fenêtre en plein écran (réduire, restaurer, fermer), comme ceux de Windows. -->
+  <Style x:Key="CaptionButton" TargetType="ButtonBase">
+    <Setter Property="Foreground" Value="{StaticResource Brush.OnVideo}" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="FontFamily" Value="{StaticResource Font.Icons}" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="Width" Value="46" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ButtonBase">
+          <Border x:Name="Root" Background="{TemplateBinding Background}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="#1FFFFFFF" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="#33FFFFFF" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="CaptionCloseButton" TargetType="ButtonBase" BasedOn="{StaticResource CaptionButton}">
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ButtonBase">
+          <Border x:Name="Root" Background="{TemplateBinding Background}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="#FFC42B1C" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="#FF9E2216" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <Style x:Key="IconToggleButton" TargetType="ToggleButton" BasedOn="{StaticResource IconButton}">
     <Style.Triggers>
       <Trigger Property="IsChecked" Value="True">

@@ -1,5 +1,9 @@
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using UltimatePlayer.App.Infrastructure;
 using UltimatePlayer.Core.Playback;
 
@@ -14,6 +18,13 @@ public partial class PlayerViewModel
     /// <summary>Durée du passage animé d'un palier à l'autre.</summary>
     private static readonly TimeSpan ZoomAnimation = TimeSpan.FromMilliseconds(120);
 
+    /// <summary>Durée du déplacement animé après un clic sur la mini-carte.</summary>
+    private static readonly TimeSpan MiniMapAnimation = TimeSpan.FromMilliseconds(160);
+
+    /// <summary>Taille maximale de la mini-carte (unités d'interface).</summary>
+    private const double MiniMapMaxWidth = 216;
+    private const double MiniMapMaxHeight = 136;
+
     private readonly VideoZoom _videoZoom = new();
     private DispatcherTimer? _zoomAnimationTimer;
     private DispatcherDelayTimer? _zoomIndicatorTimer;
@@ -23,6 +34,13 @@ public partial class PlayerViewModel
     private double _zoomAnchorX;
     private double _zoomAnchorY;
     private int _wheelRemainder;
+    private DispatcherTimer? _miniMapTimer;
+    private double _panFromU;
+    private double _panFromV;
+    private double _panToU;
+    private double _panToV;
+    private DateTime _panStart;
+    private int _thumbnailRequest;
 
     /// <summary>Vrai quand la vidéo est agrandie (au-dessus de 100 %).</summary>
     [ObservableProperty]
@@ -33,6 +51,32 @@ public partial class PlayerViewModel
 
     [ObservableProperty]
     private string _zoomIndicatorText = "Zoom 100 %";
+
+    /// <summary>Miniature de l'image entière, prise au début du zoom (null : fond noir).</summary>
+    [ObservableProperty]
+    private ImageSource? _miniMapSource;
+
+    [ObservableProperty]
+    private double _miniMapWidth = MiniMapMaxWidth;
+
+    [ObservableProperty]
+    private double _miniMapHeight = MiniMapMaxWidth * 9 / 16;
+
+    /// <summary>Rectangle de la zone visible sur la mini-carte (unités d'interface de la carte).</summary>
+    [ObservableProperty]
+    private double _miniMapRectLeft;
+
+    [ObservableProperty]
+    private double _miniMapRectTop;
+
+    [ObservableProperty]
+    private double _miniMapRectWidth;
+
+    [ObservableProperty]
+    private double _miniMapRectHeight;
+
+    [ObservableProperty]
+    private string _miniMapZoomText = "100 %";
 
     /// <summary>Le zoom est possible : vidéo affichée (taille connue), sans erreur.</summary>
     public bool CanZoomVideo => IsVideoMode && !HasError && _videoZoom.HasVideo;
@@ -45,6 +89,17 @@ public partial class PlayerViewModel
         if (_engine.VideoGeometry is { } geometry)
         {
             _videoZoom.SetVideo(geometry.Width, geometry.Height, geometry.SarNum, geometry.SarDen);
+            var aspect = _videoZoom.DisplayAspect > 0 ? _videoZoom.DisplayAspect : 16.0 / 9;
+            var width = MiniMapMaxWidth;
+            var height = width / aspect;
+            if (height > MiniMapMaxHeight)
+            {
+                height = MiniMapMaxHeight;
+                width = height * aspect;
+            }
+
+            MiniMapWidth = Math.Round(width);
+            MiniMapHeight = Math.Round(height);
             OnPropertyChanged(nameof(CanZoomVideo));
         }
     }
@@ -76,15 +131,120 @@ public partial class PlayerViewModel
             return;
         }
 
+        if (!_videoZoom.IsZoomed && target > 1.0)
+        {
+            // Début d'un zoom : miniature de l'image entière pour la mini-carte, demandée avant le premier recadrage.
+            _ = LoadMiniMapThumbnailAsync();
+        }
+
         AnimateZoomTo(target, x, y);
     }
 
     /// <summary>Déplacement de l'image zoomée, en unités d'interface (l'image suit la souris).</summary>
     public void PanVideo(double dx, double dy)
     {
+        _miniMapTimer?.Stop();
         if (_videoZoom.PanBy(dx, dy))
         {
             ApplyCrop();
+        }
+    }
+
+    /// <summary>
+    /// Clic ou glissement sur la mini-carte au point (u, v) de l'image (fractions) : cette zone devient visible,
+    /// en douceur au clic, immédiatement pendant un glissement. Toujours borné aux bords de l'image.
+    /// </summary>
+    public void MiniMapNavigate(double u, double v, bool animate)
+    {
+        if (!IsVideoZoomed)
+        {
+            return;
+        }
+
+        u = Math.Clamp(u, 0, 1);
+        v = Math.Clamp(v, 0, 1);
+        if (!animate)
+        {
+            _miniMapTimer?.Stop();
+            if (_videoZoom.CenterOn(u, v))
+            {
+                ApplyCrop();
+            }
+
+            return;
+        }
+
+        (_panFromU, _panFromV) = _videoZoom.VisibleCenter();
+        _panToU = u;
+        _panToV = v;
+        _panStart = DateTime.UtcNow;
+        if (_miniMapTimer is null)
+        {
+            _miniMapTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+            _miniMapTimer.Tick += OnMiniMapAnimationTick;
+        }
+
+        _miniMapTimer.Start();
+        OnMiniMapAnimationTick(this, EventArgs.Empty);
+    }
+
+    /// <summary>Bouton « 100 % » de la mini-carte.</summary>
+    [RelayCommand]
+    private void ResetZoomFromMiniMap() => ResetVideoZoom();
+
+    private void OnMiniMapAnimationTick(object? sender, EventArgs e)
+    {
+        var progress = Math.Clamp((DateTime.UtcNow - _panStart).TotalMilliseconds / MiniMapAnimation.TotalMilliseconds, 0, 1);
+        var eased = 1 - Math.Pow(1 - progress, 3);
+        if (progress >= 1)
+        {
+            _miniMapTimer?.Stop();
+        }
+
+        var u = _panFromU + ((_panToU - _panFromU) * eased);
+        var v = _panFromV + ((_panToV - _panFromV) * eased);
+        if (_videoZoom.CenterOn(u, v))
+        {
+            ApplyCrop();
+        }
+    }
+
+    private async Task LoadMiniMapThumbnailAsync()
+    {
+        var request = ++_thumbnailRequest;
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        var path = await _engine.CaptureThumbnailAsync(320).ConfigureAwait(true);
+        if (path is null || request != _thumbnailRequest)
+        {
+            return;
+        }
+
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+            bitmap.UriSource = new Uri(path);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            MiniMapSource = bitmap;
+            _perf.Record($"miniature du zoom {bitmap.PixelWidth}x{bitmap.PixelHeight}", stopwatch.Elapsed);
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or InvalidOperationException)
+        {
+            _logger.Warn($"Miniature du zoom illisible : {ex.Message}");
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Fichier temporaire : sans conséquence.
+            }
         }
     }
 
@@ -96,8 +256,11 @@ public partial class PlayerViewModel
             return false;
         }
 
-        var rect = _videoZoom.DisplayRect();
-        AnimateZoomTo(1.0, rect.X + (rect.Width / 2), rect.Y + (rect.Height / 2));
+        // Retour vers le cadrage d'origine autour du centre de la partie visible.
+        _miniMapTimer?.Stop();
+        var image = _videoZoom.ImageRect();
+        var (u, v) = _videoZoom.VisibleCenter();
+        AnimateZoomTo(1.0, image.X + (u * image.Width), image.Y + (v * image.Height));
         return true;
     }
 
@@ -105,11 +268,14 @@ public partial class PlayerViewModel
     private void ClearVideoZoom()
     {
         _zoomAnimationTimer?.Stop();
+        _miniMapTimer?.Stop();
         _zoomTarget = 1.0;
         _wheelRemainder = 0;
+        _thumbnailRequest++;
         _videoZoom.Clear();
         IsVideoZoomed = false;
         IsZoomIndicatorVisible = false;
+        MiniMapSource = null;
         OnPropertyChanged(nameof(CanZoomVideo));
     }
 
@@ -166,6 +332,17 @@ public partial class PlayerViewModel
     {
         _engine.SetCrop(_videoZoom.Crop()?.ToGeometry());
         IsVideoZoomed = _videoZoom.IsZoomed;
+        var region = _videoZoom.Visible();
+        MiniMapRectLeft = region.Left * MiniMapWidth;
+        MiniMapRectTop = region.Top * MiniMapHeight;
+        MiniMapRectWidth = Math.Max(4, region.Width * MiniMapWidth);
+        MiniMapRectHeight = Math.Max(4, region.Height * MiniMapHeight);
+        MiniMapZoomText = _videoZoom.Percent;
+        if (!IsVideoZoomed)
+        {
+            _thumbnailRequest++;
+            MiniMapSource = null; // Prochain zoom : nouvelle miniature, prise à 100 %.
+        }
     }
 
     private void ShowZoomIndicator(double zoom)

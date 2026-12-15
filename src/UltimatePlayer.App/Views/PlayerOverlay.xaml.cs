@@ -29,6 +29,10 @@ public partial class PlayerOverlay : Window
     private bool _zoomedDuringRightPress;
     private bool _middlePanning;
     private Point _lastMiddlePoint;
+    private bool _miniMapDragging;
+
+    /// <summary>Hauteur (unités d'interface) du bord haut de l'écran qui fait apparaître la barre de fenêtre en plein écran.</summary>
+    private const double WindowBarTrigger = 2;
     private Point? _lastMouseScreenPoint;
     private bool _allowClose;
 
@@ -51,11 +55,20 @@ public partial class PlayerOverlay : Window
         PreviewMouseMove += OnAnyMouseMove;
         MouseMove += OnSurfaceMouseMove;
 
-        foreach (var bar in new FrameworkElement[] { TopBar, BottomBar, QuickMenu, SettingsPanel, PreviousArrow, NextArrow })
+        foreach (var bar in new FrameworkElement[] { TopBar, BottomBar, QuickMenu, SpeedMenu, SettingsPanel, PreviousArrow, NextArrow, MiniMap })
         {
             bar.MouseEnter += (_, _) => _vm.SetControlsHovered(true);
             bar.MouseLeave += (_, _) => _vm.SetControlsHovered(IsOverControls());
         }
+
+        PreviewMouseDown += CloseMenusOnOutsideClick;
+        WindowBar.MouseEnter += (_, _) => _vm.KeepWindowBar();
+        WindowBar.MouseLeave += (_, _) => _vm.ScheduleWindowBarHide();
+        MiniMapSurface.MouseLeftButtonDown += OnMiniMapDown;
+        MiniMapSurface.MouseMove += OnMiniMapMove;
+        MiniMapSurface.MouseLeftButtonUp += OnMiniMapUp;
+        MiniMapSurface.LostMouseCapture += (_, _) => _miniMapDragging = false;
+        MiniMap.MouseRightButtonUp += (_, e) => e.Handled = true; // Pas de masquage du HUD depuis la mini-carte.
 
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewTextInput += (_, e) => KeyRouter.HandleTextInput(e, _vm);
@@ -385,6 +398,7 @@ public partial class PlayerOverlay : Window
         }
 
         _lastMouseScreenPoint = screen;
+        UpdateWindowBar(e.GetPosition(Root), screen);
         if (_rightPressed || _middlePanning)
         {
             return; // Pendant un zoom ou un déplacement, la souris ne fait ni apparaître ni disparaître le HUD.
@@ -393,9 +407,119 @@ public partial class PlayerOverlay : Window
         _vm.PointerMoved(screen.X, screen.Y);
     }
 
+    /// <summary>
+    /// Plein écran : la souris qui touche le haut de l'écran fait apparaître la barre de fenêtre ; elle disparaît peu après
+    /// que la souris s'en éloigne (le survol de la barre la garde).
+    /// </summary>
+    private void UpdateWindowBar(Point position, Point screen)
+    {
+        if (!_vm.IsFullscreen)
+        {
+            return;
+        }
+
+        if (position.Y <= WindowBarTrigger || IsAtMonitorTop(screen))
+        {
+            _vm.RevealWindowBar();
+        }
+        else if (_vm.IsWindowBarVisible && !WindowBar.IsMouseOver && position.Y > WindowBar.ActualHeight)
+        {
+            _vm.ScheduleWindowBarHide();
+        }
+    }
+
+    /// <summary>Souris contre le bord haut de l'écran (la fenêtre plein écran peut déborder de quelques pixels).</summary>
+    private bool IsAtMonitorTop(Point screen)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero || Win32.MonitorTop(handle) is not { } top)
+        {
+            return false;
+        }
+
+        var scale = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
+        return screen.Y <= top + (WindowBarTrigger * scale);
+    }
+
+    /// <summary>Un clic hors du menu ouvert (et hors des boutons qui l'ouvrent) le ferme.</summary>
+    private void CloseMenusOnOutsideClick(object sender, MouseButtonEventArgs e)
+    {
+        if (!_vm.IsQuickMenuOpen && !_vm.IsSpeedMenuOpen)
+        {
+            return;
+        }
+
+        // La zone vidéo s'en charge elle-même : elle ferme le menu et ignore ce clic (ni pause, ni 2x).
+        if (e.OriginalSource is DependencyObject source
+            && (IsWithin(source, QuickMenu) || IsWithin(source, SpeedMenu) || IsWithin(source, SpeedButton)
+                || IsWithin(source, QuickMenuButton) || IsWithin(source, InputSurface)))
+        {
+            return;
+        }
+
+        _vm.CloseMenus();
+    }
+
+    private static bool IsWithin(DependencyObject element, DependencyObject container)
+    {
+        for (var current = element; current is not null; current = current is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+        {
+            if (ReferenceEquals(current, container))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // ----- Mini-carte du zoom -----
+
+    private void OnMiniMapDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (!MiniMapSurface.CaptureMouse())
+        {
+            return;
+        }
+
+        _miniMapDragging = true;
+        NavigateMiniMap(e.GetPosition(MiniMapSurface), animate: true);
+    }
+
+    private void OnMiniMapMove(object sender, MouseEventArgs e)
+    {
+        if (_miniMapDragging)
+        {
+            NavigateMiniMap(e.GetPosition(MiniMapSurface), animate: false);
+        }
+    }
+
+    private void OnMiniMapUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_miniMapDragging)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _miniMapDragging = false;
+        MiniMapSurface.ReleaseMouseCapture();
+    }
+
+    private void NavigateMiniMap(Point point, bool animate)
+    {
+        if (MiniMapSurface.ActualWidth <= 0 || MiniMapSurface.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        _vm.MiniMapNavigate(point.X / MiniMapSurface.ActualWidth, point.Y / MiniMapSurface.ActualHeight, animate);
+    }
+
     private bool IsOverControls() =>
         TopBar.IsMouseOver || BottomBar.IsMouseOver || QuickMenu.IsMouseOver || SettingsPanel.IsMouseOver
-        || PreviousArrow.IsMouseOver || NextArrow.IsMouseOver;
+        || PreviousArrow.IsMouseOver || NextArrow.IsMouseOver || SpeedMenu.IsMouseOver || MiniMap.IsMouseOver;
 
     // ----- Affichage des contrôles -----
 

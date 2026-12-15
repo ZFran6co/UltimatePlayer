@@ -10,18 +10,32 @@ public readonly record struct CropRect(int X, int Y, int Width, int Height)
 /// <summary>Rectangle en unités d'interface.</summary>
 public readonly record struct ViewRect(double X, double Y, double Width, double Height);
 
+/// <summary>Partie visible de l'image, en fractions de sa largeur et de sa hauteur (0 à 1), pour la mini-carte.</summary>
+public readonly record struct VisibleRegion(double Left, double Top, double Right, double Bottom)
+{
+    public double Width => Right - Left;
+
+    public double Height => Bottom - Top;
+}
+
 /// <summary>
-/// Zoom de la vidéo centré sur le curseur (100 % au minimum).
+/// Zoom de la vidéo centré sur le curseur (100 % au minimum), comme dans une galerie photo.
 /// <para>
-/// La vidéo est dessinée par le moteur dans une fenêtre native : on ne la transforme pas, on demande au moteur
-/// d'afficher seulement une partie de l'image source (recadrage), à la même place que l'image entière. La partie
-/// visible garde les proportions de la vidéo ; sa taille vaut 1/zoom de l'image, sa position est bornée pour ne
-/// jamais montrer de zone vide.
+/// À 100 %, l'image est ajustée à la zone d'affichage (<see cref="DisplayRect"/>, bandes noires éventuelles comprises).
+/// Zoomée, elle est agrandie autour de ce cadrage d'origine et posée dans la zone d'affichage
+/// (<see cref="ImageRect"/>). Dans chaque direction où elle déborde, elle remplit toute la zone et son déplacement est
+/// borné à ses bords : jamais de bande noire hors de l'image. Dans une direction où elle reste plus petite que la zone,
+/// elle est centrée, comme à 100 %.
 /// </para>
 /// <para>
-/// Ancrage : le point de l'image qui se trouve sous le curseur reste sous le curseur quand le zoom change.
-/// Avec u la position du curseur dans l'image affichée (0 à 1) et o le bord gauche de la zone visible (fraction de
-/// l'image), le point visé vaut s = o + u / zoom ; au nouveau zoom z', o' = s − u / z', puis o' est borné.
+/// Rendu : la vidéo est dessinée par le moteur dans une fenêtre native ; on lui demande d'afficher seulement la partie
+/// visible de l'image (<see cref="Crop"/>). Cette partie a exactement les proportions de la portion de zone qu'elle
+/// occupe, si bien que le moteur, qui l'ajuste à sa fenêtre en gardant les proportions, la place au bon endroit
+/// sans la déformer.
+/// </para>
+/// <para>
+/// Ancrage : le point de l'image sous le curseur reste sous le curseur quand le zoom change (q = (p − o) / taille,
+/// puis o' = p − q × nouvelle taille, avant les bornes).
 /// </para>
 /// </summary>
 public sealed class VideoZoom
@@ -37,20 +51,19 @@ public sealed class VideoZoom
     private double _displayAspect;
     private double _viewportWidth;
     private double _viewportHeight;
+    private double _imageX;
+    private double _imageY;
 
     /// <summary>Zoom courant (1 = 100 %).</summary>
     public double Zoom { get; private set; } = 1.0;
-
-    /// <summary>Bord gauche de la zone visible, en fraction de la largeur de l'image (0 à 1 − 1/zoom).</summary>
-    public double OffsetX { get; private set; }
-
-    /// <summary>Bord haut de la zone visible, en fraction de la hauteur de l'image.</summary>
-    public double OffsetY { get; private set; }
 
     public bool IsZoomed => Zoom > 1.0001;
 
     /// <summary>Vrai quand la taille de la vidéo est connue (le zoom est alors possible).</summary>
     public bool HasVideo => _videoWidth > 0 && _videoHeight > 0;
+
+    /// <summary>Proportions de l'image affichée (largeur / hauteur, pixels non carrés compris).</summary>
+    public double DisplayAspect => _displayAspect;
 
     /// <summary>Texte de l'indicateur : « 150 % ».</summary>
     public string Percent => FormattableString.Invariant($"{Math.Round(Zoom * 100):0} %");
@@ -62,36 +75,55 @@ public sealed class VideoZoom
         _videoHeight = Math.Max(0, height);
         var sar = sarNum > 0 && sarDen > 0 ? (double)sarNum / sarDen : 1.0;
         _displayAspect = _videoHeight > 0 ? _videoWidth * sar / _videoHeight : 0;
+        var fit = DisplayRect();
+        _imageX = fit.X;
+        _imageY = fit.Y;
         Clamp();
     }
 
-    /// <summary>Taille de la zone d'affichage (unités d'interface).</summary>
+    /// <summary>
+    /// Taille de la zone d'affichage (unités d'interface). Zoomée, l'image garde au centre de la zone le même point
+    /// (passage en plein écran, redimensionnement de la fenêtre).
+    /// </summary>
     public void SetViewport(double width, double height)
     {
+        var keepCenter = IsZoomed && HasVideo && _viewportWidth > 0 && _viewportHeight > 0;
+        var (centerU, centerV) = keepCenter ? ImagePointAt(_viewportWidth / 2, _viewportHeight / 2, clamp: true) : (0.5, 0.5);
         _viewportWidth = Math.Max(0, width);
         _viewportHeight = Math.Max(0, height);
+        if (keepCenter)
+        {
+            CenterOn(centerU, centerV);
+        }
+        else
+        {
+            var fit = DisplayRect();
+            _imageX = fit.X;
+            _imageY = fit.Y;
+        }
     }
 
-    /// <summary>Retour à 100 %, image entière. Vrai si quelque chose a changé.</summary>
+    /// <summary>Retour à 100 %, cadrage d'origine. Vrai si quelque chose a changé.</summary>
     public bool Reset()
     {
-        var changed = IsZoomed || OffsetX != 0 || OffsetY != 0;
+        var fit = DisplayRect();
+        var changed = IsZoomed || Math.Abs(_imageX - fit.X) > 1e-9 || Math.Abs(_imageY - fit.Y) > 1e-9;
         Zoom = 1.0;
-        OffsetX = 0;
-        OffsetY = 0;
+        _imageX = fit.X;
+        _imageY = fit.Y;
         return changed;
     }
 
     /// <summary>Oublie la vidéo (changement de fichier) et revient à 100 %.</summary>
     public void Clear()
     {
-        Reset();
         _videoWidth = 0;
         _videoHeight = 0;
         _displayAspect = 0;
+        Reset();
     }
 
-    /// <summary>Où l'image entière est affichée dans la zone d'affichage (ajustée, centrée, bandes noires comprises).</summary>
+    /// <summary>Où l'image entière est affichée à 100 % (ajustée, centrée, bandes noires comprises).</summary>
     public ViewRect DisplayRect()
     {
         if (_displayAspect <= 0 || _viewportWidth <= 0 || _viewportHeight <= 0)
@@ -108,6 +140,29 @@ public sealed class VideoZoom
         }
 
         return new ViewRect((_viewportWidth - width) / 2, (_viewportHeight - height) / 2, width, height);
+    }
+
+    /// <summary>Où l'image agrandie est posée dans la zone d'affichage (elle peut en déborder).</summary>
+    public ViewRect ImageRect()
+    {
+        var fit = DisplayRect();
+        return new ViewRect(_imageX, _imageY, fit.Width * Zoom, fit.Height * Zoom);
+    }
+
+    /// <summary>Partie de l'image visible dans la zone d'affichage (fractions de l'image).</summary>
+    public VisibleRegion Visible()
+    {
+        var image = ImageRect();
+        if (image.Width <= 0 || image.Height <= 0)
+        {
+            return new VisibleRegion(0, 0, 1, 1);
+        }
+
+        var left = (Math.Max(image.X, 0) - image.X) / image.Width;
+        var right = (Math.Min(image.X + image.Width, _viewportWidth) - image.X) / image.Width;
+        var top = (Math.Max(image.Y, 0) - image.Y) / image.Height;
+        var bottom = (Math.Min(image.Y + image.Height, _viewportHeight) - image.Y) / image.Height;
+        return new VisibleRegion(Math.Clamp(left, 0, 1), Math.Clamp(top, 0, 1), Math.Clamp(right, 0, 1), Math.Clamp(bottom, 0, 1));
     }
 
     /// <summary>Palier suivant (crans de molette positifs) ou précédent, borné entre 100 % et le maximum.</summary>
@@ -150,22 +205,18 @@ public sealed class VideoZoom
             return false;
         }
 
-        var rect = DisplayRect();
-        var u = rect.Width > 0 ? Math.Clamp((x - rect.X) / rect.Width, 0, 1) : 0.5;
-        var v = rect.Height > 0 ? Math.Clamp((y - rect.Y) / rect.Height, 0, 1) : 0.5;
-        var sourceX = OffsetX + (u / Zoom);
-        var sourceY = OffsetY + (v / Zoom);
-
+        var (u, v) = ImagePointAt(x, y, clamp: true);
+        var fit = DisplayRect();
         Zoom = newZoom;
-        OffsetX = sourceX - (u / Zoom);
-        OffsetY = sourceY - (v / Zoom);
+        _imageX = x - (u * fit.Width * Zoom);
+        _imageY = y - (v * fit.Height * Zoom);
         Clamp();
         return true;
     }
 
     /// <summary>
     /// Déplacement de l'image zoomée de (dx, dy) unités d'interface, dans le sens du geste (l'image suit la souris),
-    /// borné aux limites de l'image. Vrai si la position a changé.
+    /// borné aux bords de l'image. Vrai si la position a changé.
     /// </summary>
     public bool PanBy(double dx, double dy)
     {
@@ -174,18 +225,39 @@ public sealed class VideoZoom
             return false;
         }
 
-        var rect = DisplayRect();
-        if (rect.Width <= 0 || rect.Height <= 0)
+        var beforeX = _imageX;
+        var beforeY = _imageY;
+        _imageX += dx;
+        _imageY += dy;
+        Clamp();
+        return Math.Abs(_imageX - beforeX) > 1e-9 || Math.Abs(_imageY - beforeY) > 1e-9;
+    }
+
+    /// <summary>
+    /// Mini-carte : amène le point (u, v) de l'image (fractions) au centre de la zone d'affichage, borné aux bords.
+    /// Vrai si la position a changé.
+    /// </summary>
+    public bool CenterOn(double u, double v)
+    {
+        if (!HasVideo)
         {
             return false;
         }
 
-        var beforeX = OffsetX;
-        var beforeY = OffsetY;
-        OffsetX -= dx / rect.Width / Zoom;
-        OffsetY -= dy / rect.Height / Zoom;
+        var beforeX = _imageX;
+        var beforeY = _imageY;
+        var image = ImageRect();
+        _imageX = (_viewportWidth / 2) - (Math.Clamp(u, 0, 1) * image.Width);
+        _imageY = (_viewportHeight / 2) - (Math.Clamp(v, 0, 1) * image.Height);
         Clamp();
-        return Math.Abs(OffsetX - beforeX) > 1e-12 || Math.Abs(OffsetY - beforeY) > 1e-12;
+        return Math.Abs(_imageX - beforeX) > 1e-9 || Math.Abs(_imageY - beforeY) > 1e-9;
+    }
+
+    /// <summary>Centre actuel de la partie visible, en fractions de l'image (point de départ d'une animation).</summary>
+    public (double U, double V) VisibleCenter()
+    {
+        var region = Visible();
+        return ((region.Left + region.Right) / 2, (region.Top + region.Bottom) / 2);
     }
 
     /// <summary>Recadrage à demander au moteur ; null à 100 % (image entière, aucun recadrage).</summary>
@@ -196,22 +268,44 @@ public sealed class VideoZoom
             return null;
         }
 
-        var width = Math.Clamp((int)Math.Round(_videoWidth / Zoom), 2, _videoWidth);
-        var height = Math.Clamp((int)Math.Round(_videoHeight / Zoom), 2, _videoHeight);
-        var x = Math.Clamp((int)Math.Round(OffsetX * _videoWidth), 0, _videoWidth - width);
-        var y = Math.Clamp((int)Math.Round(OffsetY * _videoHeight), 0, _videoHeight - height);
-        return new CropRect(x, y, width, height);
+        var region = Visible();
+        var left = (int)Math.Floor((region.Left * _videoWidth) + 1e-6);
+        var top = (int)Math.Floor((region.Top * _videoHeight) + 1e-6);
+        var right = (int)Math.Ceiling((region.Right * _videoWidth) - 1e-6);
+        var bottom = (int)Math.Ceiling((region.Bottom * _videoHeight) - 1e-6);
+        var width = Math.Clamp(right - left, 2, _videoWidth);
+        var height = Math.Clamp(bottom - top, 2, _videoHeight);
+        left = Math.Clamp(left, 0, _videoWidth - width);
+        top = Math.Clamp(top, 0, _videoHeight - height);
+        return new CropRect(left, top, width, height);
     }
 
+    /// <summary>Point de l'image (fractions) affiché en (x, y) de la zone d'affichage.</summary>
+    private (double U, double V) ImagePointAt(double x, double y, bool clamp)
+    {
+        var image = ImageRect();
+        var u = image.Width > 0 ? (x - image.X) / image.Width : 0.5;
+        var v = image.Height > 0 ? (y - image.Y) / image.Height : 0.5;
+        return clamp ? (Math.Clamp(u, 0, 1), Math.Clamp(v, 0, 1)) : (u, v);
+    }
+
+    /// <summary>
+    /// Bornes : dans une direction où l'image déborde, elle couvre toute la zone (aucune bande hors de l'image) ;
+    /// sinon elle est centrée.
+    /// </summary>
     private void Clamp()
     {
-        var span = 1.0 / Zoom;
-        OffsetX = Math.Clamp(OffsetX, 0, Math.Max(0, 1 - span));
-        OffsetY = Math.Clamp(OffsetY, 0, Math.Max(0, 1 - span));
         if (!IsZoomed)
         {
-            OffsetX = 0;
-            OffsetY = 0;
+            Zoom = 1.0;
         }
+
+        var image = ImageRect();
+        _imageX = image.Width > _viewportWidth
+            ? Math.Clamp(_imageX, _viewportWidth - image.Width, 0)
+            : (_viewportWidth - image.Width) / 2;
+        _imageY = image.Height > _viewportHeight
+            ? Math.Clamp(_imageY, _viewportHeight - image.Height, 0)
+            : (_viewportHeight - image.Height) / 2;
     }
 }

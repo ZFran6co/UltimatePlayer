@@ -129,6 +129,29 @@
         </StackPanel>
       </Border>
 
+      <!-- Mini-carte du zoom : image entière et zone visible ; clic ou glissement pour se déplacer. -->
+      <Border x:Name="MiniMap" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,108" Padding="6,6,6,4"
+              Background="#B3141416" CornerRadius="8"
+              Visibility="{Binding IsVideoZoomed, Converter={StaticResource BoolToVisibility}}">
+        <StackPanel>
+          <Grid x:Name="MiniMapSurface" Width="{Binding MiniMapWidth}" Height="{Binding MiniMapHeight}" Background="Black" ClipToBounds="True" Cursor="Hand">
+            <Image Source="{Binding MiniMapSource}" Width="{Binding MiniMapWidth}" Height="{Binding MiniMapHeight}" Stretch="Fill"
+                   AutomationProperties.AutomationId="MiniMapImage" AutomationProperties.Name="Mini-carte du zoom" />
+            <Canvas IsHitTestVisible="False">
+              <Rectangle Canvas.Left="{Binding MiniMapRectLeft}" Canvas.Top="{Binding MiniMapRectTop}"
+                         Width="{Binding MiniMapRectWidth}" Height="{Binding MiniMapRectHeight}"
+                         Fill="#334C9AFF" Stroke="{DynamicResource Brush.Accent}" StrokeThickness="1.5" RadiusX="2" RadiusY="2" />
+            </Canvas>
+          </Grid>
+          <DockPanel Margin="0,4,0,0">
+            <Button DockPanel.Dock="Right" Content="100 %" Command="{Binding ResetZoomFromMiniMapCommand}" ToolTip="Revenir à 100 % (Z)"
+                    Style="{StaticResource TextButton}" Padding="8,1" MinHeight="20" FontSize="11" Focusable="False"
+                    AutomationProperties.AutomationId="MiniMapResetButton" AutomationProperties.Name="Revenir à 100 %" />
+            <TextBlock Text="{Binding MiniMapZoomText}" FontSize="11" Foreground="{StaticResource Brush.OnVideoSecondary}" VerticalAlignment="Center" />
+          </DockPanel>
+        </StackPanel>
+      </Border>
+
       <!-- Message discret. -->
       <Border Style="{StaticResource Pill}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,120" MaxWidth="720"
               Visibility="{Binding IsToastVisible, Converter={StaticResource BoolToVisibility}}">
@@ -150,8 +173,20 @@
               Visibility="{Binding CanGoNext, Converter={StaticResource BoolToVisibility}}" />
 
       <!-- Haut : nom du fichier et position dans la liste. -->
-      <Border x:Name="TopBar" VerticalAlignment="Top" Background="{StaticResource Brush.TopShade}" Padding="18,12,18,30"
-              Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+      <Border x:Name="TopBar" VerticalAlignment="Top" Background="{StaticResource Brush.TopShade}" Padding="18,12,18,30">
+        <Border.Style>
+          <Style TargetType="Border">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+              <!-- Plein écran : la barre de fenêtre affiche déjà le nom du clip. -->
+              <DataTrigger Binding="{Binding IsWindowBarVisible}" Value="True">
+                <Setter Property="Visibility" Value="Hidden" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Border.Style>
         <DockPanel>
           <TextBlock DockPanel.Dock="Right" Text="{Binding PositionLabel}" Style="{StaticResource ControlBarText}" FontSize="14" Margin="16,0,0,0" Foreground="{StaticResource Brush.OnVideoSecondary}" />
           <TextBlock Text="{Binding Title}" Style="{StaticResource ControlBarText}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -254,12 +289,33 @@
 
           <Grid>
             <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Boutons de lecture (vidéo et audio). -->
-            <StackPanel Orientation="Horizontal" Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+            <!-- Gauche : vitesse (menu des vitesses) et paramètres. -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+              <Button x:Name="SpeedButton" Content="{Binding SpeedButtonText}" Command="{Binding ToggleSpeedMenuCommand}" ToolTip="Vitesse de lecture"
+                      AutomationProperties.AutomationId="SpeedButton" AutomationProperties.Name="{Binding SpeedButtonText}"
+                      Visibility="{Binding IsMediaMode, Converter={StaticResource BoolToVisibility}}">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource SpeedButton}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsSpeedBadgeVisible}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+              </Button>
+              <Button x:Name="QuickMenuButton" Style="{StaticResource IconButton}" Content="&#xE713;" Command="{Binding ToggleQuickMenuCommand}" ToolTip="Paramètres"
+                      AutomationProperties.AutomationId="QuickMenuButton" AutomationProperties.Name="Paramètres" />
+            </StackPanel>
+
+            <!-- Centre : boutons de lecture (vidéo et audio). -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
+                        Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
               <Button Style="{StaticResource IconButton}" Content="&#xE892;" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanGoPrevious}" ToolTip="Précédent (←)"
                       Visibility="{Binding ShowNavigationButtons, Converter={StaticResource BoolToVisibility}}" />
               <Button Style="{StaticResource IconButton}" Command="{Binding SeekBackwardCommand}" IsEnabled="{Binding CanSeek}" ToolTip="Reculer de 10 s (Maj+←)"
@@ -313,8 +369,9 @@
               </TextBlock>
             </StackPanel>
 
-            <!-- Boutons photo. -->
-            <StackPanel Orientation="Horizontal" Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVisibility}}">
+            <!-- Centre : boutons photo. -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
+                        Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVisibility}}">
               <Button Style="{StaticResource IconButton}" Content="&#xE892;" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanGoPrevious}" ToolTip="Précédent (←)" />
               <Button Style="{StaticResource IconButton}" Content="&#xE893;" Command="{Binding NextCommand}" IsEnabled="{Binding CanGoNext}" ToolTip="Suivant (→)" />
               <Rectangle Width="1" Height="22" Fill="{StaticResource Brush.OnVideoHover}" Margin="8,0" />
@@ -336,19 +393,10 @@
               <Button Style="{StaticResource IconButton}" Content="&#xE7AD;" Command="{Binding RotateClockwiseCommand}" ToolTip="Pivoter à droite (R)" />
             </StackPanel>
 
-            <!-- Droite : vitesse, plein écran, paramètres. -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-              <Button Command="{Binding OpenSpeedMenuCommand}" ToolTip="Vitesse de lecture" Margin="0,0,6,0" Cursor="Hand" Focusable="False"
-                      Visibility="{Binding IsSpeedBadgeVisible, Converter={StaticResource BoolToVisibility}}">
-                <Button.Template>
-                  <ControlTemplate TargetType="Button">
-                    <Border Background="{DynamicResource Brush.Accent}" CornerRadius="10" Padding="9,2">
-                      <TextBlock Text="{Binding SpeedText}" Foreground="{DynamicResource Brush.AccentText}" FontWeight="SemiBold" FontSize="12" />
-                    </Border>
-                  </ControlTemplate>
-                </Button.Template>
-              </Button>
-              <Button Command="{Binding ToggleFullscreenCommand}" ToolTip="Plein écran (F)">
+            <!-- Droite : plein écran. -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+              <Button Command="{Binding ToggleFullscreenCommand}" ToolTip="Plein écran (F)"
+                      AutomationProperties.AutomationId="FullscreenButton" AutomationProperties.Name="Plein écran">
                 <Button.Style>
                   <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
                     <Setter Property="Content" Value="&#xE740;" />
@@ -360,15 +408,13 @@
                   </Style>
                 </Button.Style>
               </Button>
-              <Button Style="{StaticResource IconButton}" Content="&#xE713;" Command="{Binding ToggleQuickMenuCommand}" ToolTip="Paramètres"
-                      AutomationProperties.AutomationId="QuickMenuButton" AutomationProperties.Name="Paramètres" />
             </StackPanel>
           </Grid>
         </StackPanel>
       </Border>
 
       <!-- Menu rapide (roue dentée). -->
-      <Border x:Name="QuickMenu" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,64" Width="320" Padding="6"
+      <Border x:Name="QuickMenu" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,64" Width="320" Padding="6"
               Visibility="{Binding IsQuickMenuOpen, Converter={StaticResource BoolToVisibility}}">
         <StackPanel>
           <Button Style="{StaticResource MenuRowButton}" Command="{Binding OpenSpeedMenuCommand}" IsEnabled="{Binding IsMediaMode}">
@@ -428,15 +474,15 @@
         </StackPanel>
       </Border>
 
-      <!-- Sous-menu Vitesse. -->
-      <Border Style="{StaticResource FloatingPanel}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,64" Width="240" Padding="6"
+      <!-- Menu des vitesses (bouton « x1 » ou menu rapide). -->
+      <Border x:Name="SpeedMenu" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,64" Width="200" Padding="6"
               Visibility="{Binding IsSpeedMenuOpen, Converter={StaticResource BoolToVisibility}}">
         <StackPanel>
           <TextBlock Text="Vitesse de lecture" Style="{StaticResource Text.Caption}" Margin="14,6,14,6" />
           <ItemsControl ItemsSource="{Binding SpeedOptions}">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:SpeedOption}">
-                <Button Style="{StaticResource MenuRowButton}" Padding="14,7"
+                <Button Style="{StaticResource MenuRowButton}" Padding="14,6" AutomationProperties.Name="{Binding Label}"
                         Command="{Binding DataContext.ChooseSpeedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                   <DockPanel>
                     <TextBlock Text="&#xE73E;" Style="{StaticResource MenuGlyph}" Foreground="{DynamicResource Brush.Accent}"
@@ -562,5 +608,23 @@
         </DockPanel>
       </Border>
     </Grid>
+
+    <!-- Barre de fenêtre en plein écran : la souris en haut de l'écran la fait apparaître. -->
+    <Border x:Name="WindowBar" VerticalAlignment="Top" Height="32" Background="#F21C1C1E"
+            Visibility="{Binding IsWindowBarVisible, Converter={StaticResource BoolToVisibility}}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Command="{Binding MinimizeWindowCommand}" ToolTip="Réduire"
+                  AutomationProperties.AutomationId="WindowBarMinimize" AutomationProperties.Name="Réduire" />
+          <Button Style="{StaticResource CaptionButton}" Content="&#xE923;" Command="{Binding ToggleFullscreenCommand}" ToolTip="Quitter le plein écran (F)"
+                  AutomationProperties.AutomationId="WindowBarRestore" AutomationProperties.Name="Quitter le plein écran" />
+          <Button Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" Command="{Binding CloseWindowCommand}" ToolTip="Fermer"
+                  AutomationProperties.AutomationId="WindowBarClose" AutomationProperties.Name="Fermer" />
+        </StackPanel>
+        <Image Source="/Assets/UltimatePlayer.ico" Width="16" Height="16" Margin="12,0,10,0" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding WindowTitle}" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis"
+                   AutomationProperties.AutomationId="WindowBarTitle" />
+      </DockPanel>
+    </Border>
   </Grid>
 </Window>

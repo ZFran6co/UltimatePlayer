@@ -80,8 +80,8 @@ public interface IMediaEngine : IDisposable
     bool LogTimings { get; set; }
 
     /// <summary>
-    /// Après un changement de vitesse effectif, repositionne la lecture à l'endroit exact pour vider le son préparé
-    /// à l'avance à l'ancienne vitesse (voir <c>AppSettings.SpeedChangeResync</c>).
+    /// Après un changement de vitesse effectif, relance la piste audio pour jeter le son préparé à l'avance à l'ancienne
+    /// vitesse ; la position et la vidéo ne sont pas touchées (voir <c>AppSettings.SpeedChangeResync</c>).
     /// </summary>
     bool ResyncOnRateChange { get; set; }
 
@@ -94,6 +94,12 @@ public interface IMediaEngine : IDisposable
     /// rapprochées sont fusionnées. Chaque ouverture de fichier repart de l'image entière.
     /// </summary>
     void SetCrop(string? geometry);
+
+    /// <summary>
+    /// Miniature de l'image affichée (fichier PNG temporaire de la largeur demandée), pour la mini-carte du zoom ;
+    /// null si elle n'a pas pu être prise. Demandée avant tout recadrage, elle montre l'image entière.
+    /// </summary>
+    Task<string?> CaptureThumbnailAsync(int width);
 
     /// <summary>Recommence le média courant depuis le début (boucle du clip).</summary>
     void Restart();

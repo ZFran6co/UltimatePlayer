@@ -107,6 +107,39 @@ public sealed class LibVlcEngine : IMediaEngine
 
     public event EventHandler? VideoGeometryChanged;
 
+    public Task<string?> CaptureThumbnailAsync(int width)
+    {
+        var done = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var generation = Volatile.Read(ref _generation);
+        Enqueue(() =>
+        {
+            try
+            {
+                if (_player is null || generation != Volatile.Read(ref _generation))
+                {
+                    done.TrySetResult(null);
+                    return;
+                }
+
+                // Pris sur le thread du moteur, avant le recadrage demandé ensuite : l'image est entière.
+                var path = Path.Combine(Path.GetTempPath(), $"UltimatePlayer-miniature-{Environment.ProcessId}.png");
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                var taken = _player.TakeSnapshot(0, path, (uint)Math.Max(16, width), 0);
+                done.TrySetResult(taken && File.Exists(path) ? path : null);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or VLCException)
+            {
+                _logger.Warn($"Miniature du zoom impossible : {ex.Message}");
+                done.TrySetResult(null);
+            }
+        });
+        return done.Task;
+    }
+
     public VideoGeometry? VideoGeometry { get; private set; }
 
     /// <summary>
@@ -386,19 +419,25 @@ public sealed class LibVlcEngine : IMediaEngine
             if (latest >= 0 && _player is not null && _player.IsSeekable)
             {
                 _player.Time = latest;
+                TimingLog($"déplacement à {latest} ms");
             }
         });
     }
 
     /// <summary>
-    /// Change la vitesse sans relancer le lecteur. Les demandes rapprochées sont fusionnées (seule la dernière compte),
-    /// et rien n'est fait si la vitesse est déjà la bonne.
+    /// Change la vitesse sans relancer le lecteur ni toucher à la position. Les demandes rapprochées sont fusionnées
+    /// (seule la dernière compte), et rien n'est fait si la vitesse est déjà la bonne.
     /// <para>
     /// LibVLC 3 envoie le son à la sortie audio jusqu'à 2 s à l'avance (AOUT_MAX_PREPARE_TIME), déjà traité à l'ancienne
     /// vitesse. Après le changement, ce son ne correspond plus à l'horloge : LibVLC rattrape l'écart en rééchantillonnant
     /// (jusqu'à ±10 %, lentement) ou en vidant ses tampons, d'où un son déformé ou coupé pendant 0,5 à 1 s.
-    /// Avec <see cref="ResyncOnRateChange"/>, la lecture est repositionnée à l'endroit exact : les tampons sont vidés et
-    /// le son repart aussitôt, à la nouvelle vitesse et synchronisé.
+    /// </para>
+    /// <para>
+    /// Avec <see cref="ResyncOnRateChange"/>, seule la piste audio est relancée (désélectionnée puis resélectionnée) :
+    /// LibVLC détruit et recrée le décodeur audio et sa sortie, ce qui jette le son préparé à l'ancienne vitesse ; le son
+    /// repart, synchronisé, depuis le démultiplexeur. La vidéo, sa position et ses tampons ne sont pas touchés
+    /// (es_out.c : ES_OUT_SET_ES). La v0.2 repositionnait la lecture (MediaPlayer.Time = Time) : la position lue est celle
+    /// du démultiplexeur, rafraîchie toutes les 250 ms, d'où un léger retour en arrière et des artefacts de décodage.
     /// </para>
     /// </summary>
     public void SetRate(double rate)
@@ -421,17 +460,22 @@ public sealed class LibVlcEngine : IMediaEngine
         }
 
         _player.SetRate(rate);
-        var resync = ResyncOnRateChange && _player.IsSeekable && _player.Length > 0 && State is MediaState.Playing or MediaState.Paused;
-        if (resync)
+        var audioRestarted = false;
+        if (ResyncOnRateChange && State is MediaState.Playing or MediaState.Paused)
         {
-            var time = _player.Time;
-            if (time >= 0)
+            // Jamais de repositionnement : seul le son préparé à l'ancienne vitesse est jeté.
+            var track = _player.AudioTrack;
+            if (track >= 0 && _player.SetAudioTrack(-1))
             {
-                _player.Time = time; // Repositionnement précis : vide les tampons audio préparés à l'ancienne vitesse.
+                audioRestarted = _player.SetAudioTrack(track);
+                if (!audioRestarted)
+                {
+                    _logger.Warn($"Piste audio {track} non resélectionnée après le changement de vitesse.");
+                }
             }
         }
 
-        TimingLog($"vitesse {rate:0.##}x appliquée{(resync ? " avec recalage" : string.Empty)}");
+        TimingLog($"vitesse {rate:0.##}x appliquée{(audioRestarted ? ", son relancé (position inchangée)" : string.Empty)}");
     }
 
     public void SetVolume(int volume)

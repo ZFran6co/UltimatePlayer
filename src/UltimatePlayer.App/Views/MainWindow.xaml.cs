@@ -43,6 +43,8 @@ public partial class MainWindow : Window
             AlignOverlay();
         };
         _vm.FullscreenToggleRequested += (_, _) => ToggleFullscreen();
+        _vm.MinimizeRequested += (_, _) => WindowState = WindowState.Minimized;
+        _vm.CloseRequested += (_, _) => Close();
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;

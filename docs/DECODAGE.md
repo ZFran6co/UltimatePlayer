@@ -39,19 +39,21 @@ Options par média :
 
 Côté application, la v0.1 n'appliquait la vitesse qu'une fois par changement, sans relancer le lecteur. Elle renvoyait seulement la sourdine au moteur à chaque changement : cet appel superflu est supprimé.
 
-**Correction (v0.2)** : après un changement de vitesse **effectif**, le lecteur est repositionné à l'endroit exact où il se trouve (`MediaPlayer.Time = Time`, recherche précise). Cela vide les tampons audio préparés à l'ancienne vitesse : le son repart aussitôt, à la nouvelle vitesse et synchronisé, sans relancer le lecteur ni rouvrir le fichier. De plus :
+**Première correction (v0.2), abandonnée** : après chaque changement de vitesse, le lecteur était repositionné « à l'endroit où il se trouve » (`MediaPlayer.Time = Time`). Problème constaté au retour de x2 à x1 : un léger retour en arrière, parfois une impression de boucle, et des artefacts d'image. Cause, également établie dans le code de LibVLC 3.0.24 (`src/input/input.c`, `src/input/es_out.c`) : la position que donne LibVLC est celle du démultiplexeur moins ce qu'il a déjà en mémoire, rafraîchie toutes les 250 ms seulement. Elle est donc toujours un peu en retard sur l'image affichée, d'autant plus à 2x ; s'y repositionner fait reculer la lecture, et la recherche redécode depuis l'image clé précédente.
+
+**Correction actuelle (v0.3)** : la position n'est **plus jamais** touchée lors d'un changement de vitesse. Seule la piste audio est relancée (désélectionnée puis resélectionnée) : LibVLC détruit et recrée le décodeur audio et vide la sortie audio, ce qui jette le son préparé à l'ancienne vitesse. La vidéo, sa position et ses tampons ne sont pas touchés (`ES_OUT_SET_ES` ne concerne que la piste audio). Le son repart, synchronisé sur l'image, avec les données que le démultiplexeur lit ensuite. De plus :
 
 - les demandes rapprochées sont fusionnées : seule la dernière vitesse est appliquée ;
-- une demande à la vitesse déjà en place ne fait rien (pas de recalage inutile, notamment à l'ouverture d'un fichier) ;
-- la vitesse n'est plus renvoyée au moteur à chaque nouveau fichier : elle est donnée à l'ouverture.
+- une demande à la vitesse déjà en place ne fait rien (notamment à l'ouverture d'un fichier) ;
+- la vitesse est donnée à l'ouverture du fichier, pas renvoyée ensuite.
 
-**Contrepartie** : la recherche précise redécode depuis l'image clé précédente. L'image peut donc s'immobiliser un court instant au changement, de quelques dizaines à quelques centaines de millisecondes selon l'espacement des images clés et le décodage matériel. À vérifier à l'écoute et à l'œil (test 4 de la checklist). Si le résultat est moins bon que l'ancien comportement sur vos clips, désactivez le recalage dans `%APPDATA%\UltimatePlayer\settings.json` :
+**Contrepartie, à vérifier à l'oreille** : le son déjà lu par le démultiplexeur au moment du changement est perdu. Il en résulte un **court silence** juste après chaque changement de vitesse, de l'ordre de ce que LibVLC garde d'avance pour la vidéo (quelques dixièmes de seconde, selon le fichier et le décodage). C'est le compromis retenu : pas de retour en arrière, pas d'artefact, pas de décalage, au prix d'un bref silence. La CI n'ayant pas de carte son, ce point reste à juger sur votre PC (test 8 de la checklist). Si vous préférez le comportement natif de LibVLC (son conservé mais rattrapé en douceur, donc légèrement déformé pendant une à deux secondes), désactivez la relance dans `%APPDATA%\UltimatePlayer\settings.json` :
 
 ```json
 "speedChangeResync": false
 ```
 
-Le journal des performances écrit chaque changement : `Perf moteur : vitesse 2x appliquée avec recalage`. Une suppression complète sans aucune contrepartie demanderait une sortie audio à faible latence propre à l'application, ou LibVLC 4, dont l'horloge a été réécrite mais qui n'existe pas encore en version stable.
+Le journal des performances écrit chaque changement : `Perf moteur : vitesse 2x appliquée, son relancé (position inchangée)`, et chaque repositionnement demandé par l'utilisateur : `Perf moteur : déplacement à … ms`. Le test d'interface de la CI vérifie qu'aucun repositionnement n'a lieu pendant les maintiens répétés et les changements de vitesse. Une suppression complète de tout effet sonore demanderait une sortie audio à faible latence propre à l'application, ou LibVLC 4, dont l'horloge a été réécrite mais qui n'existe pas encore en version stable.
 
 ## Clips NVIDIA ShadowPlay
 
