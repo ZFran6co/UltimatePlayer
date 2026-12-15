@@ -25,6 +25,10 @@ public partial class PlayerOverlay : Window
     private bool _pressingVideo;
     private bool _panning;
     private Point _lastPanPoint;
+    private bool _rightPressed;
+    private bool _zoomedDuringRightPress;
+    private bool _middlePanning;
+    private Point _lastMiddlePoint;
     private Point? _lastMouseScreenPoint;
     private bool _allowClose;
 
@@ -40,8 +44,10 @@ public partial class PlayerOverlay : Window
         InputSurface.MouseLeftButtonUp += OnSurfaceMouseUp;
         InputSurface.LostMouseCapture += OnSurfaceLostCapture;
         InputSurface.MouseWheel += OnSurfaceWheel;
-        InputSurface.MouseRightButtonDown += (_, e) => e.Handled = true; // Aucun menu contextuel.
+        InputSurface.MouseRightButtonDown += OnSurfaceRightButtonDown; // Aucun menu contextuel.
         InputSurface.MouseRightButtonUp += OnSurfaceRightButtonUp;
+        InputSurface.MouseDown += OnSurfaceMiddleButtonDown;
+        InputSurface.MouseUp += OnSurfaceMiddleButtonUp;
         PreviewMouseMove += OnAnyMouseMove;
         MouseMove += OnSurfaceMouseMove;
 
@@ -120,6 +126,12 @@ public partial class PlayerOverlay : Window
 
     private void OnSurfaceMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (_rightPressed || _middlePanning)
+        {
+            e.Handled = true; // Un geste de zoom ou de déplacement est en cours : le clic gauche n'y ajoute rien.
+            return;
+        }
+
         _vm.UserActivity();
         if (_vm.IsQuickMenuOpen || _vm.IsSpeedMenuOpen)
         {
@@ -169,18 +181,109 @@ public partial class PlayerOverlay : Window
         }
     }
 
-    /// <summary>Clic droit sur la vidéo : tout le HUD disparaît (la lecture continue) jusqu'au prochain mouvement.</summary>
+    /// <summary>
+    /// Clic droit enfoncé : début d'un clic droit simple (masquer le HUD) ou d'un zoom (molette pendant le maintien).
+    /// La capture garantit le relâchement, même hors de la fenêtre.
+    /// </summary>
+    private void OnSurfaceRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (_pressingVideo || _panning || _middlePanning)
+        {
+            return; // Bouton gauche ou central encore enfoncé : on ne mélange pas les gestes.
+        }
+
+        _rightPressed = true;
+        _zoomedDuringRightPress = false;
+        InputSurface.CaptureMouse();
+    }
+
+    /// <summary>
+    /// Relâchement du clic droit : s'il y a eu de la molette pendant le maintien, c'était un zoom (le HUD ne bouge pas) ;
+    /// sinon c'est un clic droit simple, et tout le HUD disparaît (la lecture continue) jusqu'au prochain mouvement.
+    /// </summary>
     private void OnSurfaceRightButtonUp(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        if (_pressingVideo || _panning)
+        if (!_rightPressed)
         {
-            return; // Bouton gauche encore enfoncé : on ne mélange pas les gestes.
+            return;
+        }
+
+        var zoomGesture = _zoomedDuringRightPress;
+        _rightPressed = false;
+        _zoomedDuringRightPress = false;
+        if (InputSurface.IsMouseCaptured)
+        {
+            InputSurface.ReleaseMouseCapture();
         }
 
         var screen = PointToScreen(e.GetPosition(this));
         _lastMouseScreenPoint = screen;
-        _vm.HideHud(screen.X, screen.Y);
+        if (!zoomGesture)
+        {
+            _vm.HideHud(screen.X, screen.Y);
+        }
+    }
+
+    /// <summary>
+    /// Molette pendant le maintien du clic droit : zoom de la vidéo autour du curseur (ou de la photo). Renvoie vrai si
+    /// la molette a été utilisée. Appelée aussi par la fenêtre principale quand c'est elle qui reçoit la molette.
+    /// </summary>
+    internal bool TryZoomWithWheel(int delta, Point positionInRoot)
+    {
+        if (!_rightPressed && Mouse.RightButton != MouseButtonState.Pressed)
+        {
+            return false;
+        }
+
+        _zoomedDuringRightPress = true;
+        if (_vm.IsPhotoMode)
+        {
+            _vm.PhotoWheel(delta, positionInRoot.X, positionInRoot.Y);
+        }
+        else
+        {
+            _vm.ZoomVideoWheel(positionInRoot.X, positionInRoot.Y, delta);
+        }
+
+        return true;
+    }
+
+    /// <summary>Bouton central : déplacer l'image zoomée (vidéo ou photo).</summary>
+    private void OnSurfaceMiddleButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var zoomed = _vm.IsVideoZoomed || (_vm.IsPhotoMode && _vm.CanPanPhoto);
+        if (!zoomed || _pressingVideo || _panning || _rightPressed || !InputSurface.CaptureMouse())
+        {
+            return;
+        }
+
+        _middlePanning = true;
+        _lastMiddlePoint = e.GetPosition(Root);
+        InputSurface.Cursor = Cursors.SizeAll;
+    }
+
+    private void OnSurfaceMiddleButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle || !_middlePanning)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _middlePanning = false;
+        InputSurface.Cursor = null;
+        if (InputSurface.IsMouseCaptured)
+        {
+            InputSurface.ReleaseMouseCapture();
+        }
     }
 
     private void OnSurfaceMouseUp(object sender, MouseButtonEventArgs e)
@@ -215,6 +318,14 @@ public partial class PlayerOverlay : Window
             _panning = false;
             InputSurface.Cursor = null;
         }
+
+        _rightPressed = false;
+        _zoomedDuringRightPress = false;
+        if (_middlePanning)
+        {
+            _middlePanning = false;
+            InputSurface.Cursor = null;
+        }
     }
 
     private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
@@ -223,6 +334,21 @@ public partial class PlayerOverlay : Window
         {
             var point = e.GetPosition(Root);
             _vm.VideoMoved(point.X, point.Y);
+        }
+        else if (_middlePanning)
+        {
+            var point = e.GetPosition(Root);
+            var dx = point.X - _lastMiddlePoint.X;
+            var dy = point.Y - _lastMiddlePoint.Y;
+            _lastMiddlePoint = point;
+            if (_vm.IsPhotoMode)
+            {
+                _vm.PhotoPan(dx, dy);
+            }
+            else
+            {
+                _vm.PanVideo(dx, dy);
+            }
         }
         else if (_panning)
         {
@@ -234,6 +360,12 @@ public partial class PlayerOverlay : Window
 
     private void OnSurfaceWheel(object sender, MouseWheelEventArgs e)
     {
+        if (TryZoomWithWheel(e.Delta, e.GetPosition(Root)))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (_vm.IsPhotoMode)
         {
             var position = e.GetPosition(Root);
@@ -253,6 +385,11 @@ public partial class PlayerOverlay : Window
         }
 
         _lastMouseScreenPoint = screen;
+        if (_rightPressed || _middlePanning)
+        {
+            return; // Pendant un zoom ou un déplacement, la souris ne fait ni apparaître ni disparaître le HUD.
+        }
+
         _vm.PointerMoved(screen.X, screen.Y);
     }
 

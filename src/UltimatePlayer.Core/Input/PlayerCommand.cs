@@ -26,6 +26,9 @@ public enum PlayerCommand
     ZoomOut,
     CutSetStart,
     CutSetEnd,
+
+    /// <summary>Vidéo : retour du zoom à 100 %. Photo : ajustement à la fenêtre.</summary>
+    ResetZoom,
 }
 
 /// <summary>Touches utiles au lecteur, indépendantes de WPF (la vue convertit ses touches).</summary>
@@ -47,6 +50,7 @@ public enum ShortcutKey
     R,
     I,
     O,
+    Z,
 
     /// <summary>« + » du pavé numérique (le « + » du clavier principal arrive par la saisie de texte).</summary>
     NumPadPlus,

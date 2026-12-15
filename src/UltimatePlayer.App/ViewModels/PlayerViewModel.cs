@@ -107,12 +107,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         _hold.BoostStarted += (_, _) => IsBoosting = true;
         _hold.BoostEnded += (_, _) => IsBoosting = false;
         _hold.Swiped += (_, direction) => Navigate(direction == SwipeDirection.Next ? +1 : -1, "glissement");
+        _hold.Panned += (_, delta) => PanVideo(delta.X, delta.Y);
         _coalescer = new NavigationCoalescer<PlaylistItem>(new DispatcherDelayTimer(DispatcherPriority.Input), OpenCoalesced);
 
         _engine.StateChanged += OnEngineStateChanged;
         _engine.PositionChanged += OnEnginePositionChanged;
         _engine.DurationChanged += OnEngineDurationChanged;
         _engine.FirstFrame += OnEngineFirstFrame;
+        _engine.VideoGeometryChanged += OnEngineVideoGeometryChanged;
         _engine.EndReached += OnEngineEndReached;
         _engine.Error += OnEngineError;
 
@@ -621,6 +623,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     private void OpenMedia(PlaylistItem item, bool animation, TimeSpan? start)
     {
+        ClearVideoZoom(); // Chaque fichier s'ouvre à 100 %.
         PhotoSource = null;
         Mode = item.Kind == MediaKind.Audio ? DisplayMode.Audio : DisplayMode.Video;
         PositionSeconds = start?.TotalSeconds ?? 0;
@@ -661,6 +664,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     private void ShowEmpty(string? message)
     {
+        ClearVideoZoom();
         _coalescer.Reset();
         _engine.Stop();
         _images.Clear();
@@ -1069,7 +1073,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         }
 
         CloseMenus();
-        _hold.Press(clickCount, x, y);
+        _hold.Press(clickCount, x, y, IsPhotoMode ? DragMode.Swipe : VideoDragMode);
     }
 
     /// <summary>Déplacement de la souris pendant l'appui : glissement vers le fichier précédent ou suivant.</summary>
@@ -1158,6 +1162,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     partial void OnHasErrorChanged(bool value)
     {
+        OnPropertyChanged(nameof(CanZoomVideo));
         OnPropertyChanged(nameof(IsSpeedBadgeVisible));
         OnPropertyChanged(nameof(IsPersistentBadgeVisible));
     }

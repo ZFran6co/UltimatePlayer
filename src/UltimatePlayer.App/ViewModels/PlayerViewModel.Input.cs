@@ -80,6 +80,17 @@ public sealed partial class PlayerViewModel
             case PlayerCommand.ZoomOut:
                 ZoomOut();
                 break;
+            case PlayerCommand.ResetZoom:
+                if (IsPhotoMode)
+                {
+                    ZoomFit();
+                }
+                else if (!ResetVideoZoom() && IsVideoMode)
+                {
+                    ShowZoomIndicator(1.0);
+                }
+
+                break;
             case PlayerCommand.CutSetStart:
                 Cut.SetStartToCurrent();
                 break;
@@ -98,7 +109,10 @@ public sealed partial class PlayerViewModel
         return true;
     }
 
-    /// <summary>Échap : quitte le plein écran ; à défaut, ferme le menu, le panneau des réglages ou le mode Cut.</summary>
+    /// <summary>
+    /// Échap : quitte le plein écran ; à défaut, ferme le menu, le panneau des réglages ou le mode Cut ;
+    /// à défaut, ramène le zoom de la vidéo à 100 %.
+    /// </summary>
     private void HandleEscape()
     {
         _hold.Cancel();
@@ -117,6 +131,10 @@ public sealed partial class PlayerViewModel
         else if (Cut.IsOpen)
         {
             Cut.Close();
+        }
+        else
+        {
+            ResetVideoZoom();
         }
     }
 }

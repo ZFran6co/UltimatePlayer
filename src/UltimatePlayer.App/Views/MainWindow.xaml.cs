@@ -250,9 +250,14 @@ public partial class MainWindow : Window
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
     {
-        // Molette reçue par la fenêtre principale (si Windows ne l'envoie pas à la fenêtre survolée) : zoom photo.
+        // Molette reçue par la fenêtre principale (si Windows ne l'envoie pas à la fenêtre survolée) :
+        // zoom de la vidéo pendant le maintien du clic droit, sinon zoom photo.
         base.OnPreviewMouseWheel(e);
-        if (_vm.IsPhotoMode)
+        if (_overlay?.TryZoomWithWheel(e.Delta, e.GetPosition(Root)) == true)
+        {
+            e.Handled = true;
+        }
+        else if (_vm.IsPhotoMode)
         {
             var p = e.GetPosition(Root);
             _vm.PhotoWheel(e.Delta, p.X, p.Y);

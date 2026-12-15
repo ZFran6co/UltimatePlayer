@@ -27,6 +27,22 @@ public enum HoldState
     Dragging,
 }
 
+/// <summary>Effet d'un déplacement de la souris pendant l'appui.</summary>
+public enum DragMode
+{
+    /// <summary>Glissement horizontal : fichier précédent ou suivant (vidéo à 100 %, photo ajustée).</summary>
+    Swipe,
+
+    /// <summary>Déplacement de l'image zoomée, qui suit la souris (vidéo zoomée).</summary>
+    Pan,
+
+    /// <summary>Les déplacements sont ignorés : seuls le clic et le maintien comptent.</summary>
+    None,
+}
+
+/// <summary>Déplacement de la souris depuis le point précédent, en unités d'interface.</summary>
+public readonly record struct DragDelta(double X, double Y);
+
 /// <summary>Sens d'un glissement horizontal sur la vidéo.</summary>
 public enum SwipeDirection
 {
@@ -71,7 +87,9 @@ public sealed class HoldToSpeedController
     private double _speedToRestore;
     private double _originX;
     private double _originY;
-    private bool _swipeAllowed;
+    private double _lastX;
+    private double _lastY;
+    private DragMode _dragMode;
 
     public HoldToSpeedController(IPlaybackSpeedTarget target, IDelayTimer timer, TimeSpan? holdDelay = null)
     {
@@ -105,12 +123,15 @@ public sealed class HoldToSpeedController
     /// <summary>Glissement horizontal reconnu : changer de fichier (une fois par appui).</summary>
     public event EventHandler<SwipeDirection>? Swiped;
 
+    /// <summary>Déplacement de l'image zoomée (mode <see cref="DragMode.Pan"/>).</summary>
+    public event EventHandler<DragDelta>? Panned;
+
     /// <summary>Appui du bouton gauche sur la zone vidéo (après capture de la souris par la vue).</summary>
     /// <param name="clickCount">Nombre de clics rapprochés donné par le système (2 pour un double-clic).</param>
     /// <param name="x">Position horizontale de l'appui (unités d'interface).</param>
     /// <param name="y">Position verticale de l'appui.</param>
-    /// <param name="allowSwipe">Faux pour ignorer les déplacements (comportement clic / maintien seul).</param>
-    public void Press(int clickCount = 1, double x = 0, double y = 0, bool allowSwipe = true)
+    /// <param name="drag">Effet d'un déplacement significatif : changer de fichier, déplacer l'image zoomée, ou rien.</param>
+    public void Press(int clickCount = 1, double x = 0, double y = 0, DragMode drag = DragMode.Swipe)
     {
         if (State != HoldState.Idle)
         {
@@ -130,7 +151,9 @@ public sealed class HoldToSpeedController
 
         _originX = x;
         _originY = y;
-        _swipeAllowed = allowSwipe;
+        _lastX = x;
+        _lastY = y;
+        _dragMode = drag;
         State = HoldState.Pressed;
         _timer.Start(HoldDelay, OnHoldDelayElapsed);
     }
@@ -138,7 +161,7 @@ public sealed class HoldToSpeedController
     /// <summary>Déplacement de la souris pendant l'appui (la vue a capturé la souris).</summary>
     public void Move(double x, double y)
     {
-        if (!_swipeAllowed || State is not (HoldState.Pressed or HoldState.Dragging))
+        if (_dragMode == DragMode.None || State is not (HoldState.Pressed or HoldState.Dragging))
         {
             return; // Maintien 2x en cours, appui consommé ou glissement déjà traité : rien.
         }
@@ -154,6 +177,16 @@ public sealed class HoldToSpeedController
 
             _timer.Stop(); // Plus de 2x pour cet appui.
             State = HoldState.Dragging;
+        }
+
+        if (_dragMode == DragMode.Pan)
+        {
+            // L'image suit la souris depuis le dernier point (le premier pas rattrape le seuil de tolérance).
+            var delta = new DragDelta(x - _lastX, y - _lastY);
+            _lastX = x;
+            _lastY = y;
+            Panned?.Invoke(this, delta);
+            return;
         }
 
         if (Math.Abs(dx) >= SwipeDistance && Math.Abs(dx) >= SwipeDominance * Math.Abs(dy))

@@ -51,6 +51,9 @@ public sealed class LibVlcEngine : IMediaEngine
     private bool _initializeRequested;
     private bool _logTimings;
     private bool _resyncOnRateChange = true;
+    /// <summary>Marque « image entière » (instance unique, comparée par référence).</summary>
+    private static readonly string NoCrop = new(['n', 'o', 'n', 'e']);
+    private string? _pendingCrop;
     private long _requestedRateBits = BitConverter.DoubleToInt64Bits(1.0);
     private long _openTimestamp;
     private bool _disposed;
@@ -102,6 +105,36 @@ public sealed class LibVlcEngine : IMediaEngine
 
     public event EventHandler<MediaErrorEventArgs>? Error;
 
+    public event EventHandler? VideoGeometryChanged;
+
+    public VideoGeometry? VideoGeometry { get; private set; }
+
+    /// <summary>
+    /// Recadrage demandé (zoom). Les demandes s'accumulent pendant un geste de molette ou un déplacement : seule la
+    /// dernière est appliquée par le thread du moteur.
+    /// </summary>
+    public void SetCrop(string? geometry)
+    {
+        var value = string.IsNullOrEmpty(geometry) ? NoCrop : geometry;
+        if (Interlocked.Exchange(ref _pendingCrop, value) is not null)
+        {
+            return; // Une application est déjà en file : elle prendra la dernière valeur.
+        }
+
+        var generation = Volatile.Read(ref _generation);
+        Enqueue(() =>
+        {
+            var latest = Interlocked.Exchange(ref _pendingCrop, null);
+            if (latest is null || _player is null || generation != Volatile.Read(ref _generation))
+            {
+                return; // Fichier changé entre-temps : l'ouverture a déjà remis l'image entière.
+            }
+
+            _player.CropGeometry = ReferenceEquals(latest, NoCrop) ? null : latest;
+            TimingLog(ReferenceEquals(latest, NoCrop) ? "recadrage supprimé (zoom 100 %)" : $"recadrage {latest}");
+        });
+    }
+
     public Task InitializeAsync()
     {
         if (!_initializeRequested)
@@ -134,6 +167,7 @@ public sealed class LibVlcEngine : IMediaEngine
         Position = options.StartTime ?? TimeSpan.Zero;
         Duration = TimeSpan.Zero;
         HasVideo = false;
+        VideoGeometry = null;
         SetState(MediaState.Opening);
         Interlocked.Exchange(ref _pendingSeekMs, -1);
 
@@ -180,6 +214,14 @@ public sealed class LibVlcEngine : IMediaEngine
                 Duration = TimeSpan.FromMilliseconds(Math.Max(0, e.Duration));
                 DurationChanged?.Invoke(this, EventArgs.Empty);
             });
+
+            // Chaque fichier repart de l'image entière : LibVLC garderait sinon le recadrage (zoom) du précédent.
+            Interlocked.Exchange(ref _pendingCrop, null);
+            if (!string.IsNullOrEmpty(_player.CropGeometry))
+            {
+                _player.CropGeometry = null;
+                TimingLog("recadrage annulé (nouveau fichier, zoom 100 %)");
+            }
 
             var previous = _media;
             _media = media;
@@ -493,6 +535,55 @@ public sealed class LibVlcEngine : IMediaEngine
             HasVideo = true;
             FirstFrame?.Invoke(this, EventArgs.Empty);
         });
+
+        // La taille de l'image est lue sur le thread du moteur (jamais depuis un rappel de LibVLC).
+        Enqueue(() =>
+        {
+            if (_player is null || generation != Volatile.Read(ref _generation))
+            {
+                return;
+            }
+
+            var geometry = ReadVideoGeometry();
+            if (geometry is not null)
+            {
+                Post(generation, () =>
+                {
+                    VideoGeometry = geometry;
+                    VideoGeometryChanged?.Invoke(this, EventArgs.Empty);
+                });
+            }
+        });
+    }
+
+    private VideoGeometry? ReadVideoGeometry()
+    {
+        uint width = 0;
+        uint height = 0;
+        if (_player is null || !_player.Size(0, ref width, ref height) || width == 0 || height == 0)
+        {
+            return null;
+        }
+
+        int sarNum = 1, sarDen = 1;
+        try
+        {
+            foreach (var track in _media?.Tracks ?? [])
+            {
+                if (track.TrackType == TrackType.Video && track.Data.Video.SarNum > 0 && track.Data.Video.SarDen > 0)
+                {
+                    sarNum = (int)track.Data.Video.SarNum;
+                    sarDen = (int)track.Data.Video.SarDen;
+                    break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is VLCException or InvalidOperationException)
+        {
+            // Pixels carrés par défaut.
+        }
+
+        return new VideoGeometry((int)width, (int)height, sarNum, sarDen);
     }
 
     /// <summary>Étape interne d'une ouverture, avec le temps écoulé depuis la demande faite à LibVLC.</summary>

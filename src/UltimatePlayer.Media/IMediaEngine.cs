@@ -28,6 +28,9 @@ public enum MediaState
 }
 
 /// <summary>Erreur de lecture.</summary>
+/// <summary>Taille de l'image décodée et forme de ses pixels (SAR), connues à la première image.</summary>
+public sealed record VideoGeometry(int Width, int Height, int SarNum, int SarDen);
+
 public sealed class MediaErrorEventArgs(string path, string message) : EventArgs
 {
     public string Path { get; } = path;
@@ -82,6 +85,16 @@ public interface IMediaEngine : IDisposable
     /// </summary>
     bool ResyncOnRateChange { get; set; }
 
+    /// <summary>Taille de la vidéo courante (null tant qu'elle n'est pas connue, ou pour un son).</summary>
+    VideoGeometry? VideoGeometry { get; }
+
+    /// <summary>
+    /// Zoom : affiche seulement cette zone de l'image source (« LxH+X+Y », pixels de la vidéo), à la place de l'image
+    /// entière ; null revient à l'image entière. Appliqué par la sortie vidéo, sans toucher au décodage. Les demandes
+    /// rapprochées sont fusionnées. Chaque ouverture de fichier repart de l'image entière.
+    /// </summary>
+    void SetCrop(string? geometry);
+
     /// <summary>Recommence le média courant depuis le début (boucle du clip).</summary>
     void Restart();
 
@@ -121,4 +134,7 @@ public interface IMediaEngine : IDisposable
     event EventHandler? EndReached;
 
     event EventHandler<MediaErrorEventArgs>? Error;
+
+    /// <summary>La taille de la vidéo courante est connue (après la première image).</summary>
+    event EventHandler? VideoGeometryChanged;
 }

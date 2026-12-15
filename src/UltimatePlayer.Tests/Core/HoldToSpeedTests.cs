@@ -360,7 +360,7 @@ public class HoldToSpeedTests
     public void Sans_glissement_autorise_les_deplacements_sont_ignores()
     {
         var rig = SwipeRig();
-        rig.Controller.Press(1, 500, 300, allowSwipe: false);
+        rig.Controller.Press(1, 500, 300, DragMode.None);
         rig.Controller.Move(900, 300);
         rig.Timer.AdvanceMs(250);
         Assert.Empty(rig.Swipes);
@@ -377,5 +377,41 @@ public class HoldToSpeedTests
         Assert.Equal(HoldState.Idle, rig.Controller.State);
         Assert.Equal(0, rig.ShortClicks);
         Assert.Empty(rig.Player.History);
+    }
+
+    // ----- Déplacement de l'image zoomée -----
+
+    [Fact]
+    public void Video_zoomee_glisser_deplace_l_image_sans_changer_de_fichier()
+    {
+        var rig = SwipeRig();
+        var deltas = new List<DragDelta>();
+        rig.Controller.Panned += (_, d) => deltas.Add(d);
+        rig.Controller.Press(1, 500, 300, DragMode.Pan);
+        rig.Controller.Move(505, 302); // tremblement : rien
+        rig.Controller.Move(520, 300); // seuil franchi : l'image rattrape les 20 unités
+        rig.Controller.Move(700, 310);
+        rig.Timer.AdvanceMs(1000);
+        rig.Controller.Release();
+
+        Assert.Equal([new DragDelta(20, 0), new DragDelta(180, 10)], deltas);
+        Assert.Empty(rig.Swipes);
+        Assert.Equal(0, rig.ShortClicks);
+        Assert.Equal(0, rig.Boosts);
+    }
+
+    [Fact]
+    public void Video_zoomee_un_clic_reste_une_pause_et_un_maintien_immobile_le_2x()
+    {
+        var rig = SwipeRig();
+        rig.Controller.Press(1, 500, 300, DragMode.Pan);
+        rig.Controller.Release();
+        Assert.Equal(1, rig.ShortClicks);
+
+        rig.Controller.Press(1, 500, 300, DragMode.Pan);
+        rig.Timer.AdvanceMs(250);
+        Assert.Equal(HoldState.Holding, rig.Controller.State);
+        rig.Controller.Release();
+        Assert.Equal(1.0, rig.Player.Speed);
     }
 }

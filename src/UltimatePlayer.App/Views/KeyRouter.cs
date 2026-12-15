@@ -11,7 +11,7 @@ internal static class KeyRouter
     /// <summary>Touches dont la répétition (touche maintenue) n'a pas de sens.</summary>
     private static readonly HashSet<ShortcutKey> NoRepeat =
     [
-        ShortcutKey.Space, ShortcutKey.F, ShortcutKey.Escape, ShortcutKey.M, ShortcutKey.R, ShortcutKey.I, ShortcutKey.O,
+        ShortcutKey.Space, ShortcutKey.F, ShortcutKey.Escape, ShortcutKey.M, ShortcutKey.R, ShortcutKey.I, ShortcutKey.O, ShortcutKey.Z,
         ShortcutKey.Digit0, ShortcutKey.Digit1, ShortcutKey.Digit2, ShortcutKey.Digit3,
     ];
 
@@ -72,6 +72,7 @@ internal static class KeyRouter
         Key.D3 or Key.NumPad3 => ShortcutKey.Digit3,
         Key.R => ShortcutKey.R,
         Key.I => ShortcutKey.I,
+        Key.Z => ShortcutKey.Z,
         Key.O => ShortcutKey.O,
 
         // « + » et « − » (pavé numérique compris) arrivent par la saisie de texte, pour éviter un double zoom.

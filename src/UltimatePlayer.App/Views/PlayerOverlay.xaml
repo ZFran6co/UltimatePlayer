@@ -94,6 +94,15 @@
       </StackPanel>
     </Border>
 
+    <!-- Indicateur du zoom de la vidéo (clic droit maintenu + molette), visible un court instant. -->
+    <Border Style="{StaticResource Pill}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,156,0,0" IsHitTestVisible="False"
+            Visibility="{Binding IsZoomIndicatorVisible, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock Text="&#xE71E;" Style="{StaticResource Text.Glyph}" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding ZoomIndicatorText}" FontWeight="SemiBold" AutomationProperties.AutomationId="ZoomIndicator" />
+      </StackPanel>
+    </Border>
+
     <!-- Éléments du HUD hors barres (indicateurs, badge, export, messages) : masqués aussi par le clic droit. -->
     <Grid x:Name="HudExtras" Visibility="{Binding IsHudHiddenByUser, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
       <!-- Indicateur de volume (flèches haut/bas, M). -->

@@ -80,12 +80,14 @@ public sealed partial class PlayerViewModel
         _viewportWidth = Math.Max(1, width);
         _viewportHeight = Math.Max(1, height);
         _viewport.SetViewport(_viewportWidth, _viewportHeight);
+        _videoZoom.SetViewport(_viewportWidth, _viewportHeight);
         ApplyViewport();
     }
 
     private async Task ShowPhotoAsync(PlaylistItem item)
     {
         var generation = ++_photoGeneration;
+        ClearVideoZoom();
         _engine.Stop();
         IsPlaying = false;
         DisplayKeepAlive.Set(false);

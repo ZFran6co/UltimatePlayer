@@ -10,8 +10,10 @@
     3. Flèches latérales : suivant, précédent ; elles disparaissent avec le HUD.
     4. Glissement : à droite → suivant, à gauche → précédent ; un simple clic ne change pas de clip ; un maintien → 2x puis 1x.
     5. Vitesses au clavier (2, 0, 1, 3, 0) : appliquées sans relancer le lecteur (journal du moteur), aucune erreur.
-    6. Bouton « Définir Ultimate Player comme lecteur par défaut » : associations écrites dans HKCU, message affiché.
+    6. Zoom : clic droit maintenu + molette, centré sur le curseur, 100 % minimum, déplacement (bouton central, glisser),
+       touche Z, retour à 100 % au fichier suivant ; le clic droit simple masque toujours le HUD.
     7. Décodage réel d'un échantillon de chaque conteneur vidéo déclaré (première image affichée par LibVLC).
+    8. Bouton « Définir Ultimate Player comme lecteur par défaut » : associations écrites dans HKCU, message affiché.
   Les captures et le journal sont copiés dans OutDir (artefact de la CI).
 #>
 [CmdletBinding()]
@@ -30,7 +32,8 @@ public static class UiTestInput
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-    public const uint LeftDown = 0x02, LeftUp = 0x04, RightDown = 0x08, RightUp = 0x10;
+    public const uint LeftDown = 0x02, LeftUp = 0x04, RightDown = 0x08, RightUp = 0x10, MiddleDown = 0x20, MiddleUp = 0x40;
+    public static void Wheel(int delta) { mouse_event(0x0800, 0, 0, unchecked((uint)delta), UIntPtr.Zero); }
 }
 "@
 
@@ -219,6 +222,23 @@ function Save-Shot([string] $name) {
     finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
 
+function Get-LastCrop([long] $mark) {
+    $found = [regex]::Matches((Read-LogFrom $mark), 'recadrage (\d+)x(\d+)\+(\d+)\+(\d+)')
+    if ($found.Count -eq 0) { return $null }
+    $m = $found[$found.Count - 1]
+    return [pscustomobject]@{ W = [int]$m.Groups[1].Value; H = [int]$m.Groups[2].Value; X = [int]$m.Groups[3].Value; Y = [int]$m.Groups[4].Value }
+}
+function Zoom-At([int] $x, [int] $y, [int] $notches) {
+    Move-Mouse $x $y
+    [UiTestInput]::mouse_event([UiTestInput]::RightDown, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80
+    for ($i = 0; $i -lt [math]::Abs($notches); $i++) {
+        if ($notches -gt 0) { [UiTestInput]::Wheel(120) } else { [UiTestInput]::Wheel(-120) }
+        Start-Sleep -Milliseconds 60
+    }
+    Start-Sleep -Milliseconds 300 # animation (120 ms) et application par le moteur
+}
+function Release-Right { [UiTestInput]::mouse_event([UiTestInput]::RightUp, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200 }
+
 function Send-Key([string] $keys) {
     $main = Get-MainWindow
     if ($null -ne $main) { [void] [UiTestInput]::SetForegroundWindow([IntPtr] $main.Current.NativeWindowHandle) }
@@ -316,7 +336,71 @@ try {
     Check (-not ((Read-LogFrom $speedStart) -match 'Ouverture : ')) 'Vitesse : aucun rechargement du clip (vitesse changée dynamiquement)'
     Check (Test-Playing) 'Vitesse : la lecture continue'
 
-    # ----- 6. Décodage réel des conteneurs vidéo -----
+    # ----- 6. Zoom (clic droit maintenu + molette) -----
+    Start-Sleep -Seconds 1
+    Wake-Hud
+    $mark = Get-LogMark
+    Zoom-At ($script:cx - 250) $script:cy 2
+    $crop = Get-LastCrop $mark
+    $indicator = Find-Element 'ZoomIndicator'
+    Check ($null -ne $crop) 'Zoom : clic droit maintenu + molette vers le haut agrandit l''image (recadrage appliqué par LibVLC)'
+    Check (($null -ne $indicator) -and ($indicator.Current.Name -eq 'Zoom 150 %')) "Zoom : indicateur « Zoom 150 % » ($(if ($indicator) { $indicator.Current.Name }))"
+    if ($null -ne $crop) {
+        Write-Host "::notice::Zoom 150 % à gauche du centre : recadrage $($crop.W)x$($crop.H)+$($crop.X)+$($crop.Y)"
+        $centered = [int](($crop.W * 1.5 - $crop.W) / 2)
+        Check ($crop.X -lt $centered - 20) "Zoom : centré sur le curseur et non sur le centre (X = $($crop.X), centre = $centered)"
+    }
+    Check (Test-Shown 'QuickMenuButton') 'Zoom : le HUD n''est pas masqué pendant le geste'
+    Save-Shot '13-zoom-150.png'
+    Release-Right
+    Check (Test-Shown 'QuickMenuButton') 'Zoom : relâcher le clic droit après la molette ne masque pas le HUD'
+    Check (Test-Playing) 'Zoom : la lecture continue'
+    Check (-not ((Read-LogFrom $mark) -match 'Ouverture : ')) 'Zoom : aucun changement de fichier'
+
+    # Retour progressif à 100 %, puis impossible de descendre plus bas.
+    $mark = Get-LogMark
+    Zoom-At ($script:cx - 250) $script:cy (-2)
+    Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Zoom : molette vers le bas → retour à 100 % (image entière)'
+    $mark = Get-LogMark
+    [UiTestInput]::Wheel(-120); Start-Sleep -Milliseconds 400
+    $indicator = Find-Element 'ZoomIndicator'
+    Check ((-not ((Read-LogFrom $mark) -match 'recadrage')) -and ($null -ne $indicator) -and ($indicator.Current.Name -eq 'Zoom 100 %')) 'Zoom : impossible de descendre sous 100 %'
+    Release-Right
+
+    # Déplacement dans l'image zoomée : bouton central, puis glisser au clic gauche (sans changer de fichier).
+    Zoom-At $script:cx $script:cy 4
+    Release-Right
+    $mark = Get-LogMark
+    $before = Get-LastCrop 0
+    Move-Mouse $script:cx $script:cy
+    [UiTestInput]::mouse_event([UiTestInput]::MiddleDown, 0, 0, 0, [UIntPtr]::Zero)
+    for ($i = 1; $i -le 8; $i++) { Move-Mouse ($script:cx + 15 * $i) ($script:cy + 8 * $i) }
+    [UiTestInput]::mouse_event([UiTestInput]::MiddleUp, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300
+    $after = Get-LastCrop $mark
+    Check (($null -ne $before) -and ($null -ne $after) -and ($after.X -lt $before.X) -and ($after.Y -lt $before.Y)) "Zoom : bouton central → l'image suit la souris ($($before.X),$($before.Y) → $($after.X),$($after.Y))"
+    $mark = Get-LogMark
+    Drag 600
+    Start-Sleep -Milliseconds 300
+    $edge = Get-LastCrop $mark
+    Check (-not ((Read-LogFrom $mark) -match 'Ouverture : ')) 'Zoom : glisser au clic gauche déplace l''image sans changer de clip'
+    Check (($null -ne $edge) -and ($edge.X -eq 0)) "Zoom : le déplacement s'arrête au bord de l'image (X = $(if ($edge) { $edge.X }))"
+    $mark = Get-LogMark
+    Send-Key 'z'
+    Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Zoom : la touche Z revient à 100 %'
+
+    # Changement de fichier : retour à 100 %.
+    Zoom-At $script:cx $script:cy 2
+    Release-Right
+    Wake-Hud; $mark = Get-LogMark
+    Invoke-Element 'NextArrow'
+    Check (Wait-Log $mark 'recadrage annulé \(nouveau fichier' 10) 'Zoom : le clip suivant s''ouvre à 100 %'
+    Start-Sleep -Seconds 1
+    Wake-Hud; $mark = Get-LogMark
+    Invoke-Element 'PreviousArrow'
+    [void] (Wait-Log $mark 'Ouverture : .*02 - clip\.mp4' 10)
+    Start-Sleep -Seconds 1
+
+    # ----- 7. Décodage réel des conteneurs vidéo -----
     foreach ($extension in $formatFiles.Keys) {
         $file = $formatFiles[$extension]
         $mark = Get-LogMark
@@ -334,7 +418,7 @@ try {
     if (-not $script:app.HasExited) { Pass 'Décodage : l''application tourne toujours après tous les formats' }
 
 
-    # ----- 7. Lecteur par défaut (en dernier : seule étape qui appelle WIC et le registre) -----
+    # ----- 8. Lecteur par défaut (en dernier : seule étape qui appelle WIC et le registre) -----
     if ($script:app.HasExited) { throw 'Application arrêtée : étape « lecteur par défaut » non exécutée.' }
     Wake-Hud
     Invoke-Element 'QuickMenuButton'; Start-Sleep -Milliseconds 400

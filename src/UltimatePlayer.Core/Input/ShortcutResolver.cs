@@ -36,6 +36,7 @@ public static class ShortcutResolver
             ShortcutKey.R => photo ? PlayerCommand.RotateClockwise : PlayerCommand.ToggleLoopClip,
             ShortcutKey.I => cutMode && !photo ? PlayerCommand.CutSetStart : PlayerCommand.None,
             ShortcutKey.O => cutMode && !photo ? PlayerCommand.CutSetEnd : PlayerCommand.None,
+            ShortcutKey.Z => PlayerCommand.ResetZoom,
             ShortcutKey.NumPadPlus => photo ? PlayerCommand.ZoomIn : PlayerCommand.None,
             ShortcutKey.NumPadMinus => photo ? PlayerCommand.ZoomOut : PlayerCommand.None,
             _ => PlayerCommand.None,
