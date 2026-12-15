@@ -71,7 +71,7 @@ public partial class App : Application
         _viewModel = new PlayerViewModel(_engine, _settings, _logger, perf, dialogs, ffmpeg);
         _stallMonitor = new UiStallMonitor(Dispatcher, _logger, () => perf.Enabled);
         _viewModel.StartupCompleted += (_, _) => _stallMonitor.MarkStartupFinished();
-        _window = new MainWindow(_viewModel, _settings);
+        _window = new MainWindow(_viewModel, _settings, fileToOpen: files.Count > 0);
         perf.Milestone("fenêtre principale construite");
         dialogs.Owner = _window;
         MainWindow = _window;

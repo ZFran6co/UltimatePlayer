@@ -22,14 +22,17 @@ public partial class MainWindow : Window
     private PlayerOverlay? _overlay;
     private DispatcherTimer? _overlayFallback;
     private bool _overlayScheduled;
+    private readonly bool _fileToOpen;
     private bool _fullscreen;
     private WindowState _stateBeforeFullscreen = WindowState.Normal;
     private bool _closing;
 
-    public MainWindow(PlayerViewModel vm, SettingsService settings)
+    /// <param name="fileToOpen">Un fichier sera ouvert juste après l'affichage (lancement depuis l'Explorateur).</param>
+    public MainWindow(PlayerViewModel vm, SettingsService settings, bool fileToOpen)
     {
         _vm = vm;
         _settings = settings;
+        _fileToOpen = fileToOpen;
         InitializeComponent();
         DataContext = vm;
         RestorePlacement(settings.Current.Window);
@@ -79,7 +82,8 @@ public partial class MainWindow : Window
 
         // Les contrôles (fenêtre lourde à construire) attendent la première image, pour ne pas la retarder.
         // Sans fichier à ouvrir, ils sont construits tout de suite ; une minuterie couvre les ouvertures lentes.
-        if (_vm.Mode == DisplayMode.Empty || _vm.HasError)
+        // « Loaded » survient pendant Show(), avant l'ouverture du fichier : l'état du modèle ne suffit pas à décider.
+        if (!_fileToOpen || _vm.HasError)
         {
             ScheduleOverlay();
             return;
