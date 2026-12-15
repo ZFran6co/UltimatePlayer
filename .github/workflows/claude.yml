@@ -1,0 +1,51 @@
+name: Claude
+
+# « @claude … » dans un ticket (à l'ouverture ou en commentaire) : Claude Code s'exécute dans le dépôt et répond.
+# Usage principal : « @claude publie la version 0.3.0 » ; la procédure suivie est décrite dans CLAUDE.md.
+# Seules les personnes qui ont un accès en écriture au dépôt sont écoutées ; les robots sont ignorés.
+#
+# Secret à créer (Paramètres du dépôt > Secrets and variables > Actions), l'un OU l'autre :
+#   CLAUDE_CODE_OAUTH_TOKEN : abonnement Claude (Pro, Max…), jeton obtenu avec « claude setup-token » ;
+#   ANTHROPIC_API_KEY       : clé de la Claude Console, facturée à l'usage.
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+
+permissions: {}
+
+concurrency:
+  group: claude-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  claude:
+    if: >-
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'issues' && contains(github.event.issue.body, '@claude'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write       # créer l'étiquette et la release
+      issues: write         # répondre dans le ticket
+      pull-requests: write  # répondre dans une pull request
+      actions: write        # lancer la CI de publication (gh workflow run)
+      id-token: write       # authentification de l'application GitHub « Claude »
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0  # historique et étiquettes : vérifier les numéros de version
+
+      - uses: anthropics/claude-code-action@v1
+        env:
+          # Jeton du workflow pour les commandes « gh » de Claude. Une release créée avec ce jeton ne déclenche pas
+          # la CI (règle de GitHub) : la procédure de CLAUDE.md lance alors la CI elle-même (gh workflow run).
+          GH_TOKEN: ${{ github.token }}
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_args: >-
+            --max-turns 30
+            --allowedTools "Bash(gh release list:*),Bash(gh release view:*),Bash(gh release create:*),Bash(gh run list:*),Bash(gh run view:*),Bash(gh workflow run:*),Bash(git tag:*),Bash(git log:*),Bash(git rev-parse:*),Bash(sleep:*)"

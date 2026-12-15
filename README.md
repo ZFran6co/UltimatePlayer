@@ -117,6 +117,10 @@ iscc /DAppVersion=1.0.0 /DNumericVersion=1.0.0.0 /DPublishDir=$PWD\artifacts\pub
 
 **Publier une version** : sur GitHub, Releases, **Draft a new release**, nouvelle étiquette `vX.Y.Z` sur la bonne branche, **Publish release** (pas « Save draft »). La publication lance la même chaîne, puis la CI complète la release avec l'installateur, l'archive portable, les empreintes et les notes (section correspondante de [CHANGELOG.md](CHANGELOG.md)) ; compter environ 25 minutes. La version de l'application vient de l'étiquette. Une étiquette poussée seule (sans release) ne publie rien ; pour relancer une publication, Actions, **CI**, **Run workflow**, en choisissant l'étiquette.
 
+**Publier par Claude** (`.github/workflows/claude.yml`) : écrire `@claude publie la version 0.3.0` dans un ticket du dépôt. Claude Code s'exécute alors dans GitHub Actions et suit la procédure de [CLAUDE.md](CLAUDE.md) : il vérifie le numéro et la section du CHANGELOG, crée la release, lance la CI si besoin et répond dans le ticket. Il n'écoute que les personnes qui ont un accès en écriture au dépôt. Mise en place, une seule fois :
+1. Vérifier que l'application GitHub « Claude » est installée sur le dépôt (`github.com/apps/claude`, Configure).
+2. Créer **un** secret dans Paramètres du dépôt > Secrets and variables > Actions : soit `CLAUDE_CODE_OAUTH_TOKEN` (abonnement Claude Pro ou Max : jeton donné par `claude setup-token` dans Claude Code), soit `ANTHROPIC_API_KEY` (clé de la Claude Console, facturée à l'usage).
+
 Les Actions d'un dépôt privé consomment le quota gratuit mensuel ; les minutes Windows comptent double.
 
 ## Architecture
