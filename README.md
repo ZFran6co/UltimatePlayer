@@ -1,5 +1,7 @@
 # Ultimate Player
 
+[![CI](https://github.com/ZFran6co/UltimatePlayer/actions/workflows/ci.yml/badge.svg)](https://github.com/ZFran6co/UltimatePlayer/actions/workflows/ci.yml)
+
 Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personnel. On l'ouvre sur un fichier depuis l'Explorateur, puis on parcourt tous les autres fichiers du dossier avec les flèches du clavier. Il ajoute la vitesse de lecture, le passage en 2x quand on maintient le clic, et un découpage intégré (Cut).
 
 > **État du projet (v0.2).** Le code de toutes les fonctions du cahier des charges et des corrections de la version 0.2 est écrit, sauf la mise à jour depuis le dépôt (lot 2). 265 tests automatiques passent sous Linux et dans la CI Windows, ainsi qu'un test d'interface Windows qui pilote réellement l'application (65 vérifications, zoom compris). L'interface **n'a pas encore été validée à la main sous Windows** : voir [docs/STATUT.md](docs/STATUT.md) pour le statut de chaque fonction et [docs/TESTS_MANUELS.md](docs/TESTS_MANUELS.md) pour la checklist à dérouler.
