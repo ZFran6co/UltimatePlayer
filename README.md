@@ -115,7 +115,7 @@ iscc /DAppVersion=1.0.0 /DNumericVersion=1.0.0.0 /DPublishDir=$PWD\artifacts\pub
 - tests de `Core` sous Linux (avec le FFmpeg d'Ubuntu) ;
 - sous `windows-latest` : FFmpeg figé, compilation, tests avec le vrai FFmpeg, publication, **test de fumée** de l'application (lancement sur une vidéo générée, seconde instance avec une photo, captures d'écran et journal en artefact), installateur, archive portable et `SHA256SUMS.txt`.
 
-Pousser une étiquette `v*` (par exemple `git tag v0.1.0` puis `git push origin v0.1.0`) lance la même chaîne, puis crée la release GitHub avec l'installateur, l'archive portable et les empreintes. La version de l'application vient de l'étiquette ; les notes de la release viennent de la section correspondante de [CHANGELOG.md](CHANGELOG.md). On peut aussi créer l'étiquette depuis GitHub : Releases, **Draft a new release**, nouvelle étiquette `v0.1.0` sur la bonne branche, **Publish release** ; la CI complète alors cette release avec les fichiers et les notes.
+**Publier une version** : sur GitHub, Releases, **Draft a new release**, nouvelle étiquette `vX.Y.Z` sur la bonne branche, **Publish release** (pas « Save draft »). La publication lance la même chaîne, puis la CI complète la release avec l'installateur, l'archive portable, les empreintes et les notes (section correspondante de [CHANGELOG.md](CHANGELOG.md)) ; compter environ 25 minutes. La version de l'application vient de l'étiquette. Une étiquette poussée seule (sans release) ne publie rien ; pour relancer une publication, Actions, **CI**, **Run workflow**, en choisissant l'étiquette.
 
 Les Actions d'un dépôt privé consomment le quota gratuit mensuel ; les minutes Windows comptent double.
 

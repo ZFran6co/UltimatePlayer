@@ -3,8 +3,12 @@ name: CI
 on:
   push:
     branches: [main, 'claude/**']
-    tags: ['v*']
+  # Release publiée depuis GitHub (ce qui crée l'étiquette v*) : construction, tests, puis fichiers ajoutés à la release.
+  # Contrairement à un push d'étiquette, cet événement n'est pas sauté quand le commit porte « [skip ci] ».
+  release:
+    types: [published]
   pull_request:
+  # Lancement manuel ; sur une étiquette v*, il publie aussi (complète la release existante).
   workflow_dispatch:
 
 permissions:
