@@ -3,7 +3,7 @@
 Règle du cahier des charges : une fonction est **terminée et testée** quand ses tests de tous les niveaux requis ont réussi ; **implémentée, non validée sous Windows** quand seul le niveau A a réussi ; **à développer** sinon.
 
 - **Niveau A** : tests xUnit de `Core`. **215/215 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
-- **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.10.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). La création de la release sur étiquette `v*` n'a pas encore été exécutée.
+- **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.10.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). Release `v0.1.0` publiée par la CI (passage 12) : installateur, archive portable et `SHA256SUMS.txt`, notes tirées de `CHANGELOG.md`.
 - **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md). **Pas encore exécuté.**
 
 Mis à jour le 15 décembre 2026, après le 10ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
@@ -107,7 +107,7 @@ Enseignements des passages 2 à 10, appliqués dans le code :
 | Arguments (espaces, accents, chemins longs, UNC), premier fichier si plusieurs | Implémentée, non validée sous Windows (B réussi pour espaces et accents) | B : chemin avec espaces et accents dans le test de fumée ; C |
 | Instance unique (canal nommé), fenêtre ramenée au premier plan | Implémentée, non validée sous Windows (B réussi) | B : seconde instance du test de fumée ; C |
 | Installateur Inno Setup par utilisateur (HKCU, menu Démarrer, désinstallation qui garde les réglages) | Implémentée, non validée sous Windows (A et B réussis ; installation à tester) | A : `InstallerTests` (extensions déclarées) ; B : compilation ; C |
-| Version portable sans associations, sommes SHA-256, release sur étiquette `v*` | Implémentée, non validée sous Windows (archive et sommes produites ; release à vérifier au premier tag) | B |
+| Version portable sans associations, sommes SHA-256, release sur étiquette `v*` | Implémentée, non validée sous Windows (B réussi, release v0.1.0 publiée ; version portable à essayer) | B ; C |
 | Performances : chronos au journal (ouverture → première image, étapes du démarrage, étapes de LibVLC, gels de l'interface > 100 ms) | Implémentée, non validée sous Windows (B : chronos journalisés, voir plus haut) | A : `LoggerTests` ; mesures à faire sur ton PC (C) |
 
 ## Hypothèses et interprétations
