@@ -1,0 +1,578 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using LibVLCSharp.Shared;
+using VlcMedia = LibVLCSharp.Shared.Media;
+using UltimatePlayer.Core.Diagnostics;
+
+namespace UltimatePlayer.Media;
+
+/// <summary>
+/// Moteur LibVLC. LibVLC et le lecteur sont créés une seule fois puis réutilisés d'un fichier à l'autre.
+/// Les appels natifs (qui peuvent bloquer, notamment l'arrêt du média précédent) tournent sur un thread
+/// dédié ; les événements natifs, reçus sur les threads de LibVLC, sont renvoyés au thread d'interface.
+/// Aucun appel à LibVLC n'est fait depuis un rappel de LibVLC (risque d'interblocage).
+/// </summary>
+public sealed class LibVlcEngine : IMediaEngine
+{
+    private const int MaxPreparedMedia = 2;
+    private const int MaxVlcLogLinesPerMedia = 40;
+
+    private static readonly string[] BaseOptions =
+    [
+        "--no-osd",
+        "--no-video-title-show",
+        "--no-snapshot-preview",
+        "--no-stats",
+        "--no-lua",
+        "--no-media-library",
+        "--no-spu",
+        "--aout=mmdevice,directsound,any",
+    ];
+
+    private readonly SynchronizationContext _ui;
+    private readonly IAppLogger _logger;
+    private readonly bool _forwardVlcLog;
+    private readonly BlockingCollection<Action> _queue = new(new ConcurrentQueue<Action>());
+    private readonly Thread _worker;
+    private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Dictionary<string, VlcMedia> _prepared = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Queue<string> _preparedOrder = new();
+
+    private LibVLC? _libVlc;
+    private MediaPlayer? _player;
+    private VlcMedia? _media;
+    private IntPtr _videoOutput;
+    private int _generation;
+    private long _pendingSeekMs = -1;
+    private long _lastPositionPostTicks;
+    private int _vlcLogLines;
+    private bool _initializeRequested;
+    private bool _disposed;
+
+    public LibVlcEngine(SynchronizationContext uiContext, IAppLogger? logger = null)
+    {
+        _ui = uiContext ?? throw new ArgumentNullException(nameof(uiContext));
+        _logger = logger ?? NullLogger.Instance;
+        _forwardVlcLog = Environment.GetEnvironmentVariable("ULTIMATEPLAYER_VLC_LOG") == "1";
+        _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "LibVLC" };
+        _worker.Start();
+    }
+
+    public bool IsInitialized => _ready.Task.IsCompletedSuccessfully;
+
+    public string? CurrentPath { get; private set; }
+
+    public MediaState State { get; private set; } = MediaState.Idle;
+
+    public bool IsPlaying => State == MediaState.Playing;
+
+    public TimeSpan Position { get; private set; }
+
+    public TimeSpan Duration { get; private set; }
+
+    public bool HasVideo { get; private set; }
+
+    public event EventHandler? PositionChanged;
+
+    public event EventHandler? DurationChanged;
+
+    public event EventHandler? StateChanged;
+
+    public event EventHandler? FirstFrame;
+
+    public event EventHandler? EndReached;
+
+    public event EventHandler<MediaErrorEventArgs>? Error;
+
+    public Task InitializeAsync()
+    {
+        if (!_initializeRequested)
+        {
+            _initializeRequested = true;
+            Enqueue(InitializeOnWorker);
+        }
+
+        return _ready.Task;
+    }
+
+    public void AttachVideoOutput(IntPtr windowHandle)
+    {
+        _videoOutput = windowHandle;
+        Enqueue(() =>
+        {
+            if (_player is not null)
+            {
+                _player.Hwnd = windowHandle;
+            }
+        });
+    }
+
+    public void Open(string path, MediaOpenOptions options)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(options);
+        var generation = Interlocked.Increment(ref _generation);
+        CurrentPath = path;
+        Position = options.StartTime ?? TimeSpan.Zero;
+        Duration = TimeSpan.Zero;
+        HasVideo = false;
+        SetState(MediaState.Opening);
+        Interlocked.Exchange(ref _pendingSeekMs, -1);
+
+        // Écrit avant l'ouverture : si LibVLC plante (plantage natif), le clip fautif reste identifiable.
+        _logger.Info($"Ouverture : {path}");
+
+        Enqueue(() =>
+        {
+            if (generation != Volatile.Read(ref _generation) || _libVlc is null || _player is null)
+            {
+                return; // Remplacé entre-temps par une autre demande (appuis rapides fusionnés).
+            }
+
+            _vlcLogLines = 0;
+            var media = TakePrepared(path) ?? new VlcMedia(_libVlc, path, FromType.FromPath);
+            if (options.SoftwareDecoding)
+            {
+                media.AddOption(":avcodec-hw=none");
+            }
+
+            if (options.Loop)
+            {
+                media.AddOption(":input-repeat=65535");
+            }
+
+            if (options.StartPaused)
+            {
+                media.AddOption(":start-paused");
+            }
+
+            if (options.StartTime is { } start && start > TimeSpan.Zero)
+            {
+                media.AddOption(":start-time=" + start.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture));
+            }
+
+            foreach (var extra in options.ExtraOptions ?? [])
+            {
+                media.AddOption(extra);
+            }
+
+            media.StateChanged += (_, e) => Post(generation, () => OnNativeState(e.State));
+            media.DurationChanged += (_, e) => Post(generation, () =>
+            {
+                Duration = TimeSpan.FromMilliseconds(Math.Max(0, e.Duration));
+                DurationChanged?.Invoke(this, EventArgs.Empty);
+            });
+
+            var previous = _media;
+            _media = media;
+            try
+            {
+                _player.Play(media);
+                _player.SetRate((float)options.Rate);
+            }
+            catch (Exception ex) when (ex is VLCException or InvalidOperationException)
+            {
+                _logger.Error($"Ouverture impossible : {path}", ex);
+                Post(generation, () => RaiseError(path, "Le moteur de lecture n'a pas pu ouvrir ce fichier."));
+            }
+
+            previous?.Dispose();
+        });
+    }
+
+    public void Prepare(string path)
+    {
+        Enqueue(() =>
+        {
+            if (_libVlc is null || _prepared.ContainsKey(path))
+            {
+                return;
+            }
+
+            try
+            {
+                var media = new VlcMedia(_libVlc, path, FromType.FromPath);
+                _prepared[path] = media;
+                _preparedOrder.Enqueue(path);
+                _ = media.Parse(MediaParseOptions.ParseLocal, timeout: 3000);
+                while (_preparedOrder.Count > MaxPreparedMedia)
+                {
+                    var oldest = _preparedOrder.Dequeue();
+                    if (_prepared.Remove(oldest, out var evicted))
+                    {
+                        evicted.Dispose();
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is VLCException or InvalidOperationException or ArgumentException)
+            {
+                _logger.Warn($"Préparation impossible ({ex.Message}) : {path}");
+            }
+        });
+    }
+
+    public void Play()
+    {
+        var restart = State is MediaState.Ended or MediaState.Stopped;
+        Enqueue(() =>
+        {
+            if (_player is null)
+            {
+                return;
+            }
+
+            if (restart)
+            {
+                _player.Stop();
+                _player.Play();
+            }
+            else
+            {
+                _player.SetPause(false);
+            }
+        });
+    }
+
+    public void Pause() => Enqueue(() => _player?.SetPause(true));
+
+    public void Stop()
+    {
+        Interlocked.Increment(ref _generation);
+        CurrentPath = null;
+        Position = TimeSpan.Zero;
+        Duration = TimeSpan.Zero;
+        SetState(MediaState.Stopped);
+        Enqueue(() =>
+        {
+            _player?.Stop();
+            _media?.Dispose();
+            _media = null;
+        });
+    }
+
+    public Task WhenIdleAsync()
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (_disposed || _queue.IsAddingCompleted)
+        {
+            done.TrySetResult();
+            return done.Task;
+        }
+
+        Enqueue(() => done.TrySetResult());
+        return done.Task;
+    }
+
+    public void Restart()
+    {
+        var generation = Volatile.Read(ref _generation);
+        Enqueue(() =>
+        {
+            if (_player is null || _media is null || generation != Volatile.Read(ref _generation))
+            {
+                return;
+            }
+
+            _player.Stop();
+            _player.Play(_media);
+        });
+    }
+
+    public void Seek(TimeSpan position)
+    {
+        var target = (long)Math.Max(0, position.TotalMilliseconds);
+        Position = TimeSpan.FromMilliseconds(target);
+        if (Interlocked.Exchange(ref _pendingSeekMs, target) >= 0)
+        {
+            return; // Un déplacement est déjà en file : il prendra la dernière cible.
+        }
+
+        Enqueue(() =>
+        {
+            var latest = Interlocked.Exchange(ref _pendingSeekMs, -1);
+            if (latest >= 0 && _player is not null && _player.IsSeekable)
+            {
+                _player.Time = latest;
+            }
+        });
+    }
+
+    public void SetRate(double rate) => Enqueue(() => _player?.SetRate((float)rate));
+
+    public void SetVolume(int volume)
+    {
+        var clamped = Math.Clamp(volume, 0, 100);
+        Enqueue(() =>
+        {
+            if (_player is not null)
+            {
+                _player.Volume = clamped;
+            }
+        });
+    }
+
+    public void SetMuted(bool muted) => Enqueue(() =>
+    {
+        if (_player is not null)
+        {
+            _player.Mute = muted;
+        }
+    });
+
+    private void InitializeOnWorker()
+    {
+        try
+        {
+            LibVLCSharp.Shared.Core.Initialize();
+            var options = new List<string>(BaseOptions);
+            if (!_forwardVlcLog)
+            {
+                options.Add("--quiet");
+            }
+
+            _libVlc = new LibVLC(options.ToArray());
+            if (_forwardVlcLog)
+            {
+                _libVlc.Log += OnVlcLog;
+            }
+
+            _player = new MediaPlayer(_libVlc)
+            {
+                // Souris et clavier passent tous par WPF.
+                EnableMouseInput = false,
+                EnableKeyInput = false,
+                EnableHardwareDecoding = true,
+            };
+            _player.TimeChanged += OnNativeTimeChanged;
+            _player.Vout += OnNativeVout;
+            _player.EncounteredError += OnNativeError;
+            if (_videoOutput != IntPtr.Zero)
+            {
+                _player.Hwnd = _videoOutput;
+            }
+
+            _logger.Info($"LibVLC {_libVlc.Version} initialisé.");
+            _ready.TrySetResult();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("Initialisation de LibVLC impossible", ex);
+            _ready.TrySetException(ex);
+        }
+    }
+
+    private void OnNativeTimeChanged(object? sender, MediaPlayerTimeChangedEventArgs e)
+    {
+        // Limité à environ 10 mises à jour par seconde vers l'interface.
+        var now = Environment.TickCount64;
+        var last = Interlocked.Read(ref _lastPositionPostTicks);
+        if (now - last < 100)
+        {
+            return;
+        }
+
+        Interlocked.Exchange(ref _lastPositionPostTicks, now);
+        var generation = Volatile.Read(ref _generation);
+        var time = e.Time;
+        Post(generation, () =>
+        {
+            if (Interlocked.Read(ref _pendingSeekMs) >= 0)
+            {
+                return; // Un déplacement est en cours : on garde la position demandée.
+            }
+
+            Position = TimeSpan.FromMilliseconds(Math.Max(0, time));
+            PositionChanged?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    private void OnNativeVout(object? sender, MediaPlayerVoutEventArgs e)
+    {
+        if (e.Count <= 0)
+        {
+            return;
+        }
+
+        var generation = Volatile.Read(ref _generation);
+        Post(generation, () =>
+        {
+            HasVideo = true;
+            FirstFrame?.Invoke(this, EventArgs.Empty);
+        });
+    }
+
+    private void OnNativeError(object? sender, EventArgs e)
+    {
+        var generation = Volatile.Read(ref _generation);
+        var path = CurrentPath;
+        Post(generation, () => RaiseError(path ?? string.Empty, "Le moteur de lecture a rencontré une erreur."));
+    }
+
+    private void OnNativeState(VLCState state)
+    {
+        switch (state)
+        {
+            case VLCState.Opening:
+            case VLCState.Buffering:
+                if (State is MediaState.Idle or MediaState.Stopped)
+                {
+                    SetState(MediaState.Opening);
+                }
+
+                break;
+
+            case VLCState.Playing:
+                var firstPlay = State == MediaState.Opening;
+                SetState(MediaState.Playing);
+                if (firstPlay)
+                {
+                    // Audio : pas de sortie vidéo, la lecture démarrée tient lieu de première image.
+                    _ui.Post(_ => { if (!HasVideo) { FirstFrame?.Invoke(this, EventArgs.Empty); } }, null);
+                }
+
+                break;
+
+            case VLCState.Paused:
+                SetState(MediaState.Paused);
+                break;
+
+            case VLCState.Stopped:
+                SetState(MediaState.Stopped);
+                break;
+
+            case VLCState.Ended:
+                SetState(MediaState.Ended);
+                EndReached?.Invoke(this, EventArgs.Empty);
+                break;
+
+            case VLCState.Error:
+                RaiseError(CurrentPath ?? string.Empty, "Impossible de lire ce fichier.");
+                break;
+        }
+    }
+
+    private void RaiseError(string path, string message)
+    {
+        if (State == MediaState.Error)
+        {
+            return;
+        }
+
+        SetState(MediaState.Error);
+        Error?.Invoke(this, new MediaErrorEventArgs(path, message));
+    }
+
+    private void OnVlcLog(object? sender, LogEventArgs e)
+    {
+        if (e.Level < LogLevel.Warning || Interlocked.Increment(ref _vlcLogLines) > MaxVlcLogLinesPerMedia)
+        {
+            return;
+        }
+
+        _logger.Info($"LibVLC [{e.Level}] {e.Module}: {e.Message}");
+    }
+
+    private void SetState(MediaState state)
+    {
+        if (State == state)
+        {
+            return;
+        }
+
+        State = state;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private VlcMedia? TakePrepared(string path)
+    {
+        if (!_prepared.Remove(path, out var media))
+        {
+            return null;
+        }
+
+        var remaining = _preparedOrder.Where(p => !string.Equals(p, path, StringComparison.OrdinalIgnoreCase)).ToList();
+        _preparedOrder.Clear();
+        foreach (var item in remaining)
+        {
+            _preparedOrder.Enqueue(item);
+        }
+
+        return media;
+    }
+
+    private void Post(int generation, Action action)
+    {
+        _ui.Post(_ =>
+        {
+            if (!_disposed && generation == Volatile.Read(ref _generation))
+            {
+                action();
+            }
+        }, null);
+    }
+
+    private void Enqueue(Action action)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            _queue.Add(action);
+        }
+        catch (InvalidOperationException)
+        {
+            // File fermée : arrêt en cours.
+        }
+    }
+
+    private void WorkerLoop()
+    {
+        foreach (var action in _queue.GetConsumingEnumerable())
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Erreur du moteur de lecture", ex);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        Enqueue(() =>
+        {
+            try
+            {
+                _player?.Stop();
+                _media?.Dispose();
+                foreach (var prepared in _prepared.Values)
+                {
+                    prepared.Dispose();
+                }
+
+                _player?.Dispose();
+                _libVlc?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"Arrêt de LibVLC : {ex.Message}");
+            }
+        });
+        _disposed = true;
+        _queue.CompleteAdding();
+
+        // On n'attend pas indéfiniment un arrêt natif bloqué : le thread est en arrière-plan.
+        _worker.Join(TimeSpan.FromSeconds(2));
+    }
+}

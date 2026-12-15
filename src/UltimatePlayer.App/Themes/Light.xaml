@@ -1,0 +1,25 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Thème clair : menus, panneaux, fenêtres et fonds des photos et de l'audio. -->
+  <Color x:Key="Color.Accent">#FF1F6FE5</Color>
+  <SolidColorBrush x:Key="Brush.WindowBackground" Color="#FFF1F2F4" />
+  <SolidColorBrush x:Key="Brush.VideoBackground" Color="#FF000000" />
+  <SolidColorBrush x:Key="Brush.Surface" Color="#F7FBFBFC" />
+  <SolidColorBrush x:Key="Brush.SurfaceSolid" Color="#FFFBFBFC" />
+  <SolidColorBrush x:Key="Brush.SurfaceAlt" Color="#FFECEDF0" />
+  <SolidColorBrush x:Key="Brush.SurfaceBorder" Color="#26000000" />
+  <SolidColorBrush x:Key="Brush.Text" Color="#FF1A1B1E" />
+  <SolidColorBrush x:Key="Brush.TextSecondary" Color="#FF5F6168" />
+  <SolidColorBrush x:Key="Brush.TextDisabled" Color="#FFA3A5AB" />
+  <SolidColorBrush x:Key="Brush.Accent" Color="{StaticResource Color.Accent}" />
+  <SolidColorBrush x:Key="Brush.AccentHover" Color="#FF3D84EE" />
+  <SolidColorBrush x:Key="Brush.AccentText" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="Brush.Hover" Color="#14000000" />
+  <SolidColorBrush x:Key="Brush.Pressed" Color="#24000000" />
+  <SolidColorBrush x:Key="Brush.Danger" Color="#FFD13438" />
+  <SolidColorBrush x:Key="Brush.DangerHover" Color="#FFE04B4F" />
+  <SolidColorBrush x:Key="Brush.Warning" Color="#FFB86E00" />
+  <SolidColorBrush x:Key="Brush.InputBackground" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="Brush.SwitchOff" Color="#FFB4B6BC" />
+  <SolidColorBrush x:Key="Brush.Shadow" Color="#40000000" />
+</ResourceDictionary>

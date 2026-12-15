@@ -54,13 +54,30 @@ public sealed class SyntheticMedia : IDisposable
 
     private string Generate(string name, int seconds, int audioTracks, bool bFrames, string[] extraVideoArgs, bool damaged, string size = "320x240", bool webm = false)
     {
+        try
+        {
+            return Generate(name, seconds, audioTracks, bFrames, extraVideoArgs, damaged, size, webm, withText: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // Horodatage visuel facultatif : certaines versions de FFmpeg n'ont pas de police par défaut (drawtext).
+            return Generate(name, seconds, audioTracks, bFrames, extraVideoArgs, damaged, size, webm, withText: false);
+        }
+    }
+
+    private string Generate(string name, int seconds, int audioTracks, bool bFrames, string[] extraVideoArgs, bool damaged, string size, bool webm, bool withText)
+    {
         var output = _directory.File(name);
         var (w, h) = size == "320x240" ? (Width, Height) : (1280, 720);
         var video =
             $"nullsrc=s={w}x{h}:r={FrameRate}:d={seconds},format=gray," +
             "geq=lum='if(lt(Y,H/2),16+14*mod(floor(N/pow(16,3-floor(X*4/W))),16),40)'," +
-            "format=yuv420p," +
-            $"drawtext=text='%{{pts\\:hms}}':fontsize={h / 7}:x=10:y=H-{h / 5}:fontcolor=white";
+            "format=yuv420p";
+        if (withText)
+        {
+            var font = OperatingSystem.IsWindows() && File.Exists(@"C:\Windows\Fonts\arial.ttf") ? ":fontfile='C\\:/Windows/Fonts/arial.ttf'" : string.Empty;
+            video += $",drawtext=text='%{{pts\\:hms}}'{font}:fontsize={h / 7}:x=10:y=H-{h / 5}:fontcolor=white";
+        }
 
         var args = new List<string> { "-hide_banner", "-v", "error", "-y", "-f", "lavfi", "-i", video };
         for (var track = 0; track < audioTracks; track++)

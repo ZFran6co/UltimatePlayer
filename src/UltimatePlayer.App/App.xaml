@@ -1,0 +1,17 @@
+<Application x:Class="UltimatePlayer.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:infra="clr-namespace:UltimatePlayer.App.Infrastructure"
+             ShutdownMode="OnMainWindowClose">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!-- Le thème (Dark.xaml ou Light.xaml) est inséré en tête au démarrage par ThemeManager. -->
+        <ResourceDictionary Source="/UltimatePlayer;component/Themes/Controls.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <infra:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+      <infra:EqualsConverter x:Key="EqualsTo" />
+      <infra:NotConverter x:Key="Not" />
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>

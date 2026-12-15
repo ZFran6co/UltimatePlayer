@@ -1,0 +1,120 @@
+# UltimatePlayer
+
+Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personnel. On l'ouvre sur un fichier depuis l'Explorateur, puis on parcourt tous les autres fichiers du dossier avec les flèches du clavier. Il ajoute la vitesse de lecture, le passage en 2x quand on maintient le clic, et un découpage intégré (Cut).
+
+> **État du projet.** Le code de toutes les fonctions du cahier des charges est écrit. La logique (liste, tri, maintien 2x, Cut, suppression, réglages) passe 213 tests automatiques sous Linux. L'interface Windows compile mais **n'a pas encore été validée sous Windows** : voir [docs/STATUT.md](docs/STATUT.md) pour le statut de chaque fonction et [docs/TESTS_MANUELS.md](docs/TESTS_MANUELS.md) pour la checklist à dérouler.
+
+## Installation
+
+1. Ouvrir la page **Releases** du dépôt (il faut être connecté au compte GitHub, le dépôt est privé).
+2. Télécharger `UltimatePlayer-Setup-x.y.z.exe`, puis le lancer. L'installation se fait pour l'utilisateur courant, sans droits administrateur, dans `%LOCALAPPDATA%\Programs\UltimatePlayer`, avec un raccourci dans le menu Démarrer.
+3. **SmartScreen** : l'installateur n'est pas signé. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : cliquer sur **Informations complémentaires**, puis **Exécuter quand même**.
+4. Pour en faire le lecteur par défaut : Réglages d'UltimatePlayer, **Associations de fichiers…** (ou Paramètres Windows, Applications, Applications par défaut, UltimatePlayer). Windows ne permet pas à une application de se déclarer lecteur par défaut toute seule.
+
+**Version portable** : `UltimatePlayer-x.y.z-portable-x64.zip`, à décompresser n'importe où. Elle fonctionne de la même façon, mais sans associations de fichiers ni entrée « Ouvrir avec ».
+
+**Vérification** : `SHA256SUMS.txt`, publié avec chaque version, donne l'empreinte de chaque fichier (`Get-FileHash <fichier> -Algorithm SHA256` dans PowerShell).
+
+**Désinstallation** : Paramètres Windows, Applications. Les réglages (`%APPDATA%\UltimatePlayer`) et les journaux (`%LOCALAPPDATA%\UltimatePlayer\logs`) sont conservés.
+
+## Utilisation
+
+- **Ouvrir** : double-clic sur une vidéo, un son ou une photo dans l'Explorateur, « Ouvrir avec », ou glisser-déposer dans la fenêtre. Un seul UltimatePlayer est ouvert à la fois : un nouveau fichier s'ouvre dans la fenêtre existante, qui passe au premier plan.
+- **Liste du dossier** : l'ouverture d'un fichier crée une liste temporaire des vidéos, sons et photos du même dossier, sans les sous-dossiers ni les fichiers temporaires (`.tmp`, `.part`, `.crdownload`). Ordre : nom naturel, comme l'Explorateur (`clip_2` avant `clip_10`), ou date de modification. La liste suit le dossier en direct : fichiers ajoutés, renommés ou supprimés.
+- **Contrôles** : ils apparaissent quand on bouge la souris et disparaissent après 3 s (2, 3 ou 5 s au choix). Ils restent affichés en pause, au survol et quand un menu est ouvert.
+- **Maintien du clic** : maintenir le clic gauche sur la vidéo passe en 2x. Le relâchement rétablit la vitesse précédente. Un clic court met en pause ou relance, un double-clic bascule le plein écran.
+- **Vitesse** : de 0,25x à 4x (roue dentée, Vitesse), touches 0 / 1 / 2 / 3. Le son garde sa hauteur. La vitesse choisie vaut pour la session et revient à 1x au lancement suivant.
+- **Photos** : ajustées à la fenêtre, zoom à la molette (centré sur le curseur) de 10 % à 800 %, double-clic pour basculer entre l'ajustement et 100 %, glisser pour se déplacer, rotation visuelle (le fichier n'est jamais modifié).
+- **Cut** : roue dentée, **Découper (Cut)**. Choisir le début et la fin (poignées, touches I et O, ou champs `h:mm:ss.mmm`), le mode **Rapide** (copie sans perte, début aligné sur l'image clé précédente) ou **Précis** (réencodage H.264, à l'image près), puis **Exporter le clip**. Le clip est écrit à côté de l'original (`nom_cut.mp4`, puis `nom_cut_2.mp4`, etc.). Aucun fichier n'est jamais écrasé.
+- **Suppression de l'original** : uniquement proposée après un Cut réussi et vérifié, avec « Non, conserver les deux fichiers » comme choix par défaut. La suppression est définitive (sans passer par la Corbeille). Aucune autre action de l'application ne supprime de fichier.
+
+### Raccourcis clavier
+
+| Touche | Action |
+|---|---|
+| Espace | Lecture / pause |
+| → / ← | Fichier suivant / précédent |
+| Maj + → / ← | +10 s / −10 s |
+| ↑ / ↓ | Volume +5 % / −5 % |
+| F | Plein écran |
+| Échap | Quitte le plein écran ; sinon ferme le menu, les réglages ou le Cut |
+| M | Couper / rétablir le son |
+| 0 / 1 / 2 / 3 | Vitesse 1x / 1,5x / 2x / 3x (avec ou sans Maj, pour les claviers AZERTY) |
+| R | Boucle du clip ; rotation horaire en mode photo |
+| + / − | Zoom avant / arrière (photos) |
+| I / O | Début / fin du Cut à la position actuelle (mode Cut) |
+
+Les raccourcis sont désactivés pendant la saisie dans un champ (temps du Cut). Aucune touche ne supprime de fichier.
+
+### Formats
+
+Extensions reconnues : vidéo `.mp4 .mkv .avi .mov .wmv .webm .flv .mpg .mpeg .ts .m4v`, animation `.gif`, audio `.mp3 .m4a .aac .flac .wav .ogg .opus .wma`, image `.jpg .jpeg .png .webp .bmp .tif .tiff .avif .heic`.
+
+Reconnaître une extension ne veut pas dire qu'elle est compatible : un format ne sera déclaré compatible qu'après un décodage réel sous Windows (checklist des tests manuels). À ce jour, seuls H.264/AAC (MP4) et VP9/Opus (WebM) ont été décodés, par FFmpeg, dans les tests automatiques du Cut. AVIF et HEIC nécessitent les extensions d'images de Windows ; sans elles, l'application affiche « Format non pris en charge sur cet ordinateur ».
+
+### Fichiers écrits par l'application
+
+| Emplacement | Contenu |
+|---|---|
+| `%APPDATA%\UltimatePlayer\settings.json` | Réglages (un fichier illisible est copié en `settings.json.bak`, puis les valeurs par défaut sont restaurées) |
+| `%LOCALAPPDATA%\UltimatePlayer\logs\` | Journal, 5 fichiers de 1 Mo au plus. Le chemin de chaque fichier y est écrit avant son ouverture |
+| Dossier du clip | Clip découpé (`_cut`), et pendant l'export un temporaire `nom_cut.tmp.ext`, supprimé en cas d'échec ou d'annulation |
+
+## Compilation
+
+Prérequis : SDK .NET 10 (`global.json`), Windows 10/11 x64 pour exécuter l'application. Les projets Windows compilent aussi sous Linux (`EnableWindowsTargeting`), ce qui permet de lancer les tests de `Core` partout.
+
+```powershell
+pwsh build/fetch-tools.ps1
+```
+
+Récupère FFmpeg 7.1.1 (build GPL « essentials » de gyan.dev, miroir GitHub) dans `tools\` après vérification de son empreinte SHA-256. Les binaires FFmpeg et LibVLC ne sont jamais commités. LibVLC 3.0.24 vient du paquet NuGet `VideoLAN.LibVLC.Windows`, dont la version et l'empreinte sont figées dans `packages.lock.json`.
+
+```powershell
+dotnet build UltimatePlayer.sln -c Release
+```
+
+```powershell
+dotnet test src/UltimatePlayer.Tests
+```
+
+Les tests du Cut ont besoin de `ffmpeg` et `ffprobe` : `tools\` du dépôt, la variable `ULTIMATEPLAYER_TOOLS`, ou le `PATH` (sous Linux : `sudo apt-get install ffmpeg`).
+
+```powershell
+dotnet publish src/UltimatePlayer.App -c Release -r win-x64 --self-contained -o artifacts/publish
+```
+
+Publication autonome (runtime .NET embarqué, ReadyToRun). L'installateur se compile avec Inno Setup 6 :
+
+```powershell
+iscc /DAppVersion=1.0.0 /DNumericVersion=1.0.0.0 /DPublishDir=$PWD\artifacts\publish /DOutputDir=$PWD\artifacts\dist installer\UltimatePlayer.iss
+```
+
+### Intégration continue et versions
+
+`.github/workflows/ci.yml` s'exécute à chaque push sur `main` ou `claude/**`, sur les pull requests et à la demande :
+
+- tests de `Core` sous Linux (avec le FFmpeg d'Ubuntu) ;
+- sous `windows-latest` : FFmpeg figé, compilation, tests avec le vrai FFmpeg, publication, **test de fumée** de l'application (lancement sur une vidéo générée, seconde instance avec une photo, captures d'écran et journal en artefact), installateur, archive portable et `SHA256SUMS.txt`.
+
+Pousser une étiquette `v*` (par exemple `git tag v0.1.0` puis `git push origin v0.1.0`) lance la même chaîne, puis crée la release GitHub avec l'installateur, l'archive portable et les empreintes. La version de l'application vient de l'étiquette.
+
+Les Actions d'un dépôt privé consomment le quota gratuit mensuel ; les minutes Windows comptent double.
+
+## Architecture
+
+| Projet | Rôle |
+|---|---|
+| `UltimatePlayer.Core` | Logique sans interface, testée : liste et tri, suivi du dossier, maintien 2x, navigation, réglages, journal, Cut (FFmpeg) et suppression |
+| `UltimatePlayer.Media` | Moteur de lecture `IMediaEngine` (LibVLC sur un thread dédié), chargement et préchargement des photos (WIC, SkiaSharp pour WebP) |
+| `UltimatePlayer.Windows` | Instance unique (canal nommé), associations de fichiers, barre de titre sombre, veille de l'écran |
+| `UltimatePlayer.App` | Application WPF (MVVM) : fenêtre vidéo, fenêtre transparente des contrôles, menus, réglages, Cut |
+| `UltimatePlayer.Tests` | Tests xUnit de niveau A |
+
+La vidéo est rendue par LibVLC dans une fenêtre native, sur laquelle WPF ne peut pas dessiner. Les contrôles sont donc dans une fenêtre transparente qui appartient à la fenêtre principale et reste alignée sur sa zone cliente. Elle reçoit toute la souris de la zone vidéo sans prendre le clavier.
+
+Plus de détails : [docs/DECODAGE.md](docs/DECODAGE.md) (options LibVLC, diagnostic), [docs/STATUT.md](docs/STATUT.md) (statut des fonctions, hypothèses), [docs/CAHIER_DES_CHARGES.md](docs/CAHIER_DES_CHARGES.md).
+
+## Licences
+
+UltimatePlayer est à usage personnel, sans redistribution. Il utilise LibVLC (LGPL 2.1+), LibVLCSharp (LGPL 2.1+), FFmpeg (build GPL v3, exécutable séparé dans `tools\`, licence dans `tools\FFmpeg-LICENSE.txt`), SkiaSharp (MIT) et CommunityToolkit.Mvvm (MIT).

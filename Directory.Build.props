@@ -16,5 +16,7 @@
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
     <Deterministic>true</Deterministic>
     <NoWarn>$(NoWarn);CA1303;CA1515;CA1031;CA1848;CA2007;CA1716;CA1711;CA1805;CA1822;CA1859</NoWarn>
+      <!-- Versions des paquets figées avec leur empreinte (packages.lock.json), vérifiées en CI (restauration verrouillée). -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 </Project>

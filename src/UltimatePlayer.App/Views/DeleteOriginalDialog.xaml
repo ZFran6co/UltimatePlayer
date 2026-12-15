@@ -1,0 +1,29 @@
+<Window x:Class="UltimatePlayer.App.Views.DeleteOriginalDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cut terminé"
+        SizeToContent="WidthAndHeight"
+        MaxWidth="560"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Brush.SurfaceSolid}"
+        TextElement.FontFamily="{StaticResource Font.Text}"
+        TextElement.Foreground="{DynamicResource Brush.Text}"
+        UseLayoutRounding="True">
+  <StackPanel Margin="28,24,28,22">
+    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+      <TextBlock Text="&#xE73E;" Style="{StaticResource Text.Glyph}" FontSize="22" Foreground="{DynamicResource Brush.Accent}" Margin="0,0,12,0" />
+      <TextBlock Text="Votre clip a été découpé avec succès !" Style="{StaticResource Text.Title}" FontSize="18" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock x:Name="ClipText" Style="{StaticResource Text.Caption}" Margin="0,0,0,12" TextWrapping="Wrap" />
+    <TextBlock Text="Voulez-vous supprimer la vidéo originale et conserver uniquement le clip découpé ?" Style="{StaticResource Text.Body}" Margin="0,0,0,8" />
+    <TextBlock x:Name="OriginalText" Style="{StaticResource Text.Caption}" Margin="0,0,0,8" TextWrapping="Wrap" />
+    <TextBlock Text="La suppression est définitive." Style="{StaticResource Text.Body}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,0,22" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="YesButton" Content="Oui, supprimer l'original" Style="{StaticResource DangerButton}" Margin="0,0,10,0" Click="OnYes" />
+      <!-- Choix par défaut : Entrée, Espace (focus), Échap et la fermeture de la fenêtre valent « Non ». -->
+      <Button x:Name="NoButton" Content="Non, conserver les deux fichiers" Style="{StaticResource AccentButton}" IsDefault="True" IsCancel="True" Click="OnNo" />
+    </StackPanel>
+  </StackPanel>
+</Window>

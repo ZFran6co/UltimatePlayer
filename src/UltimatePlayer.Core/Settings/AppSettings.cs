@@ -70,6 +70,19 @@ public sealed class AppSettings
     /// <summary>Journal de performance : chronos d'ouverture écrits dans le journal.</summary>
     public bool PerformanceLog { get; set; }
 
+    /// <summary>
+    /// Réglage avancé, absent du panneau : coupe le son au-delà de 2x si le rendu à 3x et 4x
+    /// s'avère inutilisable lors des tests (le son est conservé par défaut, avec correction de hauteur).
+    /// </summary>
+    public bool MuteAboveTwoX { get; set; }
+
+    /// <summary>
+    /// Réglage avancé, absent du panneau : options LibVLC ajoutées à chaque média (par exemple
+    /// « :demux=avformat »), pour régler la tolérance sur les clips difficiles sans recompiler.
+    /// Voir docs/DECODAGE.md.
+    /// </summary>
+    public List<string> AdvancedLibVlcOptions { get; set; } = [];
+
     /// <summary>Dernière position de la fenêtre (non affiché dans les réglages).</summary>
     public WindowPlacement? Window { get; set; }
 
@@ -102,6 +115,9 @@ public sealed class AppSettings
             PreciseEncoder = PreciseEncoder.Auto;
         }
 
+        AdvancedLibVlcOptions ??= [];
+        AdvancedLibVlcOptions.RemoveAll(string.IsNullOrWhiteSpace);
+
         if (Window is { } w && (!double.IsFinite(w.Width) || !double.IsFinite(w.Height) || w.Width < 200 || w.Height < 150
             || !double.IsFinite(w.Left) || !double.IsFinite(w.Top)))
         {
@@ -115,6 +131,7 @@ public sealed class AppSettings
     {
         var copy = (AppSettings)MemberwiseClone();
         copy.Window = Window is null ? null : Window with { };
+        copy.AdvancedLibVlcOptions = [.. AdvancedLibVlcOptions];
         return copy;
     }
 }

@@ -14,6 +14,21 @@ public static class TestTools
         ?? throw new InvalidOperationException(
             "FFmpeg introuvable : installez ffmpeg/ffprobe dans le PATH, ou lancez build/fetch-tools.ps1, ou définissez ULTIMATEPLAYER_TOOLS.");
 
+    /// <summary>Racine du dépôt (dossier contenant UltimatePlayer.sln).</summary>
+    public static string RepositoryRoot
+    {
+        get
+        {
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "UltimatePlayer.sln")))
+            {
+                directory = directory.Parent;
+            }
+
+            return directory?.FullName ?? throw new InvalidOperationException("Racine du dépôt introuvable.");
+        }
+    }
+
     private static FfmpegTools? Locate()
     {
         var fromEnvironment = Environment.GetEnvironmentVariable("ULTIMATEPLAYER_TOOLS");

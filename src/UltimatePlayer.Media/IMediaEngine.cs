@@ -1,0 +1,115 @@
+namespace UltimatePlayer.Media;
+
+/// <summary>Options d'ouverture d'un média.</summary>
+/// <param name="SoftwareDecoding">Accélération matérielle désactivée pour ce fichier.</param>
+/// <param name="Loop">Lecture en boucle sans réouverture (GIF animés).</param>
+/// <param name="StartPaused">Ouvre sans démarrer la lecture.</param>
+/// <param name="Rate">Vitesse appliquée dès l'ouverture.</param>
+/// <param name="StartTime">Position de départ.</param>
+/// <param name="ExtraOptions">Options LibVLC supplémentaires (réglage avancé).</param>
+public sealed record MediaOpenOptions(
+    bool SoftwareDecoding = false,
+    bool Loop = false,
+    bool StartPaused = false,
+    double Rate = 1.0,
+    TimeSpan? StartTime = null,
+    IReadOnlyList<string>? ExtraOptions = null);
+
+/// <summary>État de lecture du média courant.</summary>
+public enum MediaState
+{
+    Idle,
+    Opening,
+    Playing,
+    Paused,
+    Ended,
+    Stopped,
+    Error,
+}
+
+/// <summary>Erreur de lecture.</summary>
+public sealed class MediaErrorEventArgs(string path, string message) : EventArgs
+{
+    public string Path { get; } = path;
+
+    public string Message { get; } = message;
+}
+
+/// <summary>
+/// Moteur de lecture. La v1 n'en livre qu'un (LibVLC) ; l'interface permet d'en ajouter un autre
+/// sans toucher à l'interface utilisateur.
+/// <para>
+/// Toutes les méthodes s'appellent depuis le thread d'interface et ne bloquent jamais : les appels au
+/// moteur natif sont exécutés sur un thread dédié. Tous les événements sont levés sur le thread d'interface,
+/// et uniquement pour le média courant (ceux d'un média remplacé sont ignorés).
+/// </para>
+/// </summary>
+public interface IMediaEngine : IDisposable
+{
+    /// <summary>Initialisation du moteur (une seule fois, au démarrage, en parallèle de l'analyse du dossier).</summary>
+    Task InitializeAsync();
+
+    bool IsInitialized { get; }
+
+    /// <summary>Attache la sortie vidéo à une fenêtre native.</summary>
+    void AttachVideoOutput(IntPtr windowHandle);
+
+    /// <summary>Ouvre et lit un fichier en réutilisant le même lecteur.</summary>
+    void Open(string path, MediaOpenOptions options);
+
+    /// <summary>Prépare un fichier à l'avance (métadonnées lues) sans démarrer la lecture.</summary>
+    void Prepare(string path);
+
+    void Play();
+
+    void Pause();
+
+    /// <summary>Arrête la lecture et relâche le fichier courant.</summary>
+    void Stop();
+
+    /// <summary>
+    /// Se termine quand toutes les commandes déjà demandées ont été exécutées par le moteur natif
+    /// (par exemple : après <see cref="Stop"/>, le fichier n'est plus ouvert).
+    /// </summary>
+    Task WhenIdleAsync();
+
+    /// <summary>Recommence le média courant depuis le début (boucle du clip).</summary>
+    void Restart();
+
+    /// <summary>Déplacement (les demandes rapprochées sont fusionnées).</summary>
+    void Seek(TimeSpan position);
+
+    /// <summary>Vitesse de lecture, changée sans interrompre la lecture.</summary>
+    void SetRate(double rate);
+
+    /// <summary>Volume de 0 à 100.</summary>
+    void SetVolume(int volume);
+
+    void SetMuted(bool muted);
+
+    string? CurrentPath { get; }
+
+    MediaState State { get; }
+
+    bool IsPlaying { get; }
+
+    TimeSpan Position { get; }
+
+    TimeSpan Duration { get; }
+
+    /// <summary>Le média courant a une piste vidéo (faux pour un audio).</summary>
+    bool HasVideo { get; }
+
+    event EventHandler? PositionChanged;
+
+    event EventHandler? DurationChanged;
+
+    event EventHandler? StateChanged;
+
+    /// <summary>Première image affichée (ou lecture démarrée pour un audio).</summary>
+    event EventHandler? FirstFrame;
+
+    event EventHandler? EndReached;
+
+    event EventHandler<MediaErrorEventArgs>? Error;
+}

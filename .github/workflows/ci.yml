@@ -1,0 +1,175 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  core-linux:
+    name: Tests Core (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: FFmpeg (paquet Ubuntu)
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+
+      - name: Restauration (versions verrouillées)
+        run: dotnet restore src/UltimatePlayer.Tests --locked-mode
+
+      - name: Tests (niveau A)
+        run: dotnet test src/UltimatePlayer.Tests -c Release --no-restore --logger "trx;LogFileName=core-linux.trx" --results-directory TestResults
+
+      - name: Résultats des tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-linux
+          path: TestResults
+          if-no-files-found: ignore
+
+  windows:
+    name: Build, tests, installateur et test de fumée (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $ref = '${{ github.ref }}'
+          if ($ref -like 'refs/tags/v*') {
+            $version = $ref.Substring('refs/tags/v'.Length)
+            if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Étiquette invalide : $ref (attendu : v1.2.3)" }
+          } else {
+            $version = "0.0.0-ci.${{ github.run_number }}"
+          }
+          $numeric = ($version -split '-')[0] + '.0'
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "numeric=$numeric" >> $env:GITHUB_OUTPUT
+          Write-Host "Version : $version ($numeric)"
+
+      - name: FFmpeg (version figée, empreinte vérifiée)
+        shell: pwsh
+        run: ./build/fetch-tools.ps1
+
+      - name: Restauration (versions verrouillées)
+        run: dotnet restore UltimatePlayer.sln --locked-mode
+
+      - name: Build
+        run: dotnet build UltimatePlayer.sln -c Release --no-restore -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Tests (niveau A, avec FFmpeg réel)
+        run: dotnet test src/UltimatePlayer.Tests -c Release --no-build --logger "trx;LogFileName=core-windows.trx" --results-directory TestResults
+
+      - name: Publication autonome win-x64
+        run: >
+          dotnet publish src/UltimatePlayer.App/UltimatePlayer.App.csproj -c Release -r win-x64 --self-contained true
+          -p:Version=${{ steps.version.outputs.version }} -p:PublishReadyToRun=true -o artifacts/publish
+
+      - name: Test de fumée (niveau B)
+        shell: pwsh
+        run: ./build/smoke-test.ps1 -AppDir artifacts/publish -OutDir artifacts/smoke
+
+      - name: Installateur (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) {
+              choco install innosetup -y --no-progress | Out-Host
+            }
+          }
+          & $iscc "/DAppVersion=${{ steps.version.outputs.version }}" "/DNumericVersion=${{ steps.version.outputs.numeric }}" "/DPublishDir=$PWD\artifacts\publish" "/DOutputDir=$PWD\artifacts\dist" installer\UltimatePlayer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué ($LASTEXITCODE)" }
+
+      - name: Version portable et empreintes SHA-256
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          $zip = "artifacts/dist/UltimatePlayer-$version-portable-x64.zip"
+          Compress-Archive -Path artifacts/publish/* -DestinationPath $zip -CompressionLevel Optimal
+          Push-Location artifacts/dist
+          Get-ChildItem -File -Exclude SHA256SUMS.txt | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.Name -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content -Path SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+          Pop-Location
+
+      - name: Résultats des tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-windows
+          path: TestResults
+          if-no-files-found: ignore
+
+      - name: Captures et journal du test de fumée
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test
+          path: artifacts/smoke
+          if-no-files-found: ignore
+
+      - name: Paquets (installateur, portable, SHA-256)
+        uses: actions/upload-artifact@v4
+        with:
+          name: UltimatePlayer-${{ steps.version.outputs.version }}
+          path: artifacts/dist
+          retention-days: 14
+
+  release:
+    name: Publication GitHub (étiquette v*)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [core-linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: UltimatePlayer-*
+          path: dist
+          merge-multiple: true
+
+      - name: Vérification des empreintes
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS.txt
+
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          if [[ "$TAG" == *-* ]]; then prerelease="--prerelease"; fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "UltimatePlayer ${TAG#v}" $prerelease \
+            --notes "Installateur (par utilisateur, sans droits administrateur), version portable (sans associations de fichiers) et empreintes SHA-256. Application non signée : Windows SmartScreen peut afficher un avertissement au premier lancement (« Informations complémentaires » puis « Exécuter quand même »)."
