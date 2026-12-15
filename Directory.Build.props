@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Permet de compiler les projets WPF/Windows depuis Linux (CI, cloud). L'exécution reste Windows uniquement. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- La version réelle vient du tag Git (passée par la CI avec -p:Version=x.y.z). -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+    <Product>UltimatePlayer</Product>
+    <Company>UltimatePlayer</Company>
+    <Authors>Ultimate Player</Authors>
+    <Copyright>Usage personnel, aucune redistribution</Copyright>
+    <NeutralLanguage>fr-FR</NeutralLanguage>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <Deterministic>true</Deterministic>
+    <NoWarn>$(NoWarn);CA1303;CA1515;CA1031;CA1848;CA2007;CA1716;CA1711;CA1805;CA1822;CA1859</NoWarn>
+  </PropertyGroup>
+</Project>
