@@ -23,7 +23,8 @@ Corrections et améliorations demandées après les essais de la v0.1.0 (lot 1 d
 **Validé**
 
 - 252 tests automatiques, sous Linux et dans la CI Windows.
-- Nouveau test d'interface Windows (UI Automation, vrais clics), à chaque passage de la CI : Cut, clic droit, flèches, glissement, vitesses, bouton lecteur par défaut, et décodage réel d'un échantillon de chaque conteneur vidéo déclaré.
+- Nouveau test d'interface Windows (UI Automation, vrais clics), à chaque passage de la CI : Cut, clic droit, flèches, glissement, vitesses, bouton lecteur par défaut, et décodage réel d'un échantillon de chacun des 17 conteneurs vidéo déclarés. 51 vérifications réussies.
+- Ce test a révélé un blocage suivi d'un plantage en enchaînant beaucoup de fichiers. En cause : la pré-analyse LibVLC des fichiers voisins, libérée en pleine analyse. Elle est remplacée par une simple lecture anticipée du fichier, et le même scénario passe désormais sans incident.
 
 **À vérifier par toi**
 

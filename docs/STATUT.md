@@ -2,11 +2,12 @@
 
 Règle du cahier des charges : une fonction est **terminée et testée** quand ses tests de tous les niveaux requis ont réussi ; **implémentée, non validée sous Windows** quand seul le niveau A a réussi ; **à développer** sinon.
 
-- **Niveau A** : tests xUnit de `Core`. **215/215 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
+- **Niveau A** : tests xUnit de `Core`. **252/252 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
 - **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.10.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). Release `v0.1.0` publiée par la CI (passage 12) : installateur, archive portable et `SHA256SUMS.txt`, notes tirées de `CHANGELOG.md`.
+- **Niveau B, test d'interface** (v0.2, `build/ui-test.ps1`) : l'application publiée est pilotée par UI Automation et de vrais clics de souris sur le runner Windows. **51 vérifications sur 51 réussies** au passage 15, détail plus bas.
 - **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md). **Pas encore exécuté.**
 
-Mis à jour le 15 décembre 2026, après le 10ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
+Mis à jour le 15 décembre 2026 : version 0.2, lot 1 ([demande](DEMANDE_0.2.md)), après le 15ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
 
 ### Test de fumée (niveau B) du 15 décembre 2026
 
@@ -37,6 +38,26 @@ Enseignements des passages 2 à 10, appliqués dans le code :
 - Afficher la fenêtre des contrôles pendant que LibVLC crée sa sortie vidéo a figé l'interface jusqu'à 17,6 s (passage 9). L'ordre est désormais fixe : contrôles affichés, puis surface vidéo confiée à LibVLC.
 - Un test reposant sur de vrais délais a échoué une fois sur le runner chargé (passage 3). Il est maintenant piloté par une minuterie manuelle.
 
+## Version 0.2 — lot 1 (demande du 15 décembre 2026)
+
+| Demande | Statut | Cause trouvée / réalisation | Tests |
+|---|---|---|---|
+| 1. Panneau Cut toujours ouvert, croix sans effet | Corrigée, B réussi ; C à faire | Le panneau prenait `Cut` pour contexte de données tout en liant sa visibilité à `Cut.IsOpen` : la liaison cherchait `Cut.Cut.IsOpen`, échouait, et le panneau restait visible. Liaison corrigée. | A : `XamlBindingTests` (échoue sur l'ancien code) ; B : fermé à l'ouverture, ouvert par les paramètres, fermé par la croix, rouvert, vidéo qui continue |
+| 2. Flèches latérales | Implémentée, B réussi ; C à faire (aspect, bleu au survol) | Boutons dans la couche des contrôles (aucun effet sur la surface vidéo), cachés en début et fin de liste | B : suivant, précédent, disparition avec le HUD |
+| 3. Glissement gauche / droite | Implémentée, A et B réussis ; C à faire (ressenti) | Machine à états commune au clic, au 2x et au glissement (`HoldToSpeedController`) : déplacement de plus de 10 unités avant 250 ms → geste ; navigation à 80 unités horizontales, une fois par geste | A : `HoldToSpeedTests` (9 cas) ; B : droite → suivant, gauche → précédent, simple clic, maintien → 2x |
+| 4. À-coup au changement de vitesse | Corrigée côté moteur, B réussi ; **C indispensable** (son) | LibVLC 3 prépare le son jusqu'à 2 s à l'avance à l'ancienne vitesse puis le rattrape lentement ([DECODAGE.md](DECODAGE.md#changement-de-vitesse)) ; recalage précis à chaque changement effectif, demandes fusionnées, appels superflus supprimés | B : vitesses 2 / 1 / 1,5 / 3 / 1 appliquées et recalées sans recharger le clip ; le runner n'a pas de carte son |
+| 5–6. Clic droit, HUD centralisé | Implémentée, A et B réussis ; C à faire (plein écran) | État « masqué par l'utilisateur » dans `ControlsAutoHide`, prioritaire sur la pause et les menus ; retour seulement après 8 unités de déplacement (3 après le masquage automatique) | A : `HudVisibilityTests` (6 cas) ; B : tout disparaît, lecture continue, tremblement sans effet, vrai mouvement → retour |
+| 7. Lecteur par défaut | Implémentée, A et B réussis ; **C indispensable** (écrans de Windows) | Enregistrement HKCU identique à l'installateur (`FileAssociationPlan`), page officielle de Windows, état relu extension par extension (`AssocQueryString`), jamais d'écriture dans UserChoice ; HEIC/AVIF selon les décodeurs WIC | A : `InstallerTests`, `FileAssociationPlanTests` ; B : clés écrites, commande d'ouverture, message, pas de fausse réussite |
+| Conteneurs `.mts .m2ts .3gp .vob .ogv .asf` | Ajoutés, B réussi (décodage réel) | Lus par LibVLC ; non découpables (Cut limité aux conteneurs testés) | B : première image affichée pour un échantillon de chacun des 17 conteneurs vidéo déclarés |
+| 8. Mise à jour depuis le dépôt | **À développer** (lot 2) | En attente de trois choix : accès au dépôt privé, signature, version portable | — |
+| 9. Nom « Ultimate Player » | Fait | Interface, titre, installateur, Windows ; identifiants techniques inchangés | A : `InstallerTests` |
+
+**Test d'interface (niveau B), passage 15** : 51 vérifications réussies. Notamment :
+
+- **Associations :** message affiché « Associations préparées pour 35 types de fichiers… ». État lu dans Windows sur le runner vierge : « vidéos 4/17 · GIF 0/1 · audio 2/8 · images 2/9 ». Windows retient en effet Ultimate Player pour les extensions qui n'avaient aucune autre application, et c'est bien ce qui est affiché ; aucune réussite globale n'est annoncée.
+- **Codecs WIC :** les décodeurs HEIC et AVIF du runner ont été détectés, d'où 9 types d'images.
+- **Instabilité découverte et corrigée :** le premier passage du test a mis au jour un blocage d'environ 30 s puis un plantage (corruption mémoire) en enchaînant 17 fichiers. Le moteur préparait les fichiers voisins avec une pré-analyse de LibVLC (`Media.Parse`), qu'il libérait parfois en pleine analyse, ce qui est une cause connue de corruption dans LibVLC 3. La préparation lit désormais le début et la fin du fichier pour le cache disque, sans LibVLC. Le passage suivant, sur le même scénario, n'a montré ni blocage ni plantage. Cela ne constitue pas une preuve absolue : à surveiller lors de tes essais.
+
 ## Lecture et navigation
 
 | Fonction | Statut | Tests |
@@ -49,7 +70,7 @@ Enseignements des passages 2 à 10, appliqués dans le code :
 | Aléatoire sans répétition, « Précédent » fidèle à l'historique, retour à l'ordre du nom depuis le fichier courant | **Terminée et testée** | A : `PlaylistTests` |
 | Boucle du clip (R), lecture automatique du suivant | Implémentée, non validée sous Windows | C |
 | Fusion des appuis rapides sur les flèches (seul le dernier fichier est ouvert) | Implémentée, non validée sous Windows | A : `PlaybackTests` (coalescence) ; C |
-| Préparation des voisins (métadonnées vidéo, décodage des photos) | Implémentée, non validée sous Windows | C (ressenti, chronos) |
+| Préparation des voisins (lecture anticipée des vidéos pour le cache disque depuis la v0.2, décodage des photos) | Implémentée, non validée sous Windows | B : enchaînement de 17 fichiers sans incident ; C (ressenti, chronos) |
 | Vitesses 0,25x à 4x, touches 0/1/2/3, son à hauteur conservée (filtre scaletempo de LibVLC) | Implémentée, non validée sous Windows | A : `PlaybackTests` ; C (écoute) |
 | Maintien du clic → 2x, retour exact, annulations (capture, focus, réduction, plein écran, erreur, Échap) | Implémentée, non validée sous Windows | A : `HoldToSpeedTests` ; C |
 | Clic court = pause, double-clic = plein écran (les deux clics s'annulent côté pause) | Implémentée, non validée sous Windows | A : `HoldToSpeedTests` ; C |
@@ -128,3 +149,13 @@ Choix faits là où le cahier des charges laissait une marge. Chacun se change f
 12. **Volume** : enregistré (réglage « Volume », 80 par défaut) ; la coupure du son (M) vaut pour la session.
 13. **WebP** : SkiaSharp a été retenu comme bibliothèque de repli (plus léger que Magick.NET).
 14. **Version CI** : hors étiquette, la version est `0.0.0-ci.<numéro de build>`.
+
+### Version 0.2
+
+15. **Périmètre** : le cahier des charges excluait le glissement (« swipe ») et la mise à jour par le réseau. La demande 0.2 les réclame : elle fait foi.
+16. **Glissement** : seuils de 10 unités (au-delà, ce n'est plus un clic ni un maintien) et de 80 unités horizontales, déplacement au moins 1,5 fois plus horizontal que vertical. Un maintien immobile qui a déjà déclenché le 2x reste un 2x jusqu'au relâchement. Sur une photo ajustée à la fenêtre, le glissement change aussi de photo ; sur une photo zoomée, il la déplace.
+17. **Flèches latérales** : cachées en début et en fin de liste, présentes aussi pour les photos et les sons. Les boutons précédent et suivant de la barre restent en place (réglage « Boutons Précédent / Suivant »).
+18. **Clic droit** : masque aussi le badge de vitesse, les indicateurs et les messages ; la carte d'erreur (qui demande une action) reste visible. Une action au clavier ou un clic gauche refait apparaître le HUD, comme un mouvement de souris.
+19. **Recalage de la vitesse** : activé par défaut ; réglage caché `speedChangeResync` pour le désactiver ([DECODAGE.md](DECODAGE.md#changement-de-vitesse)).
+20. **Lecteur par défaut** : la section est en haut des réglages et remplace l'ancien bouton « Associations de fichiers… ». La version portable peut aussi créer ses associations, vers son propre dossier. L'installateur n'associe plus HEIC et AVIF : le bouton le fait si le codec est présent.
+21. **Nouveaux conteneurs** : lus, mais non découpables tant que le Cut n'est pas testé sur eux.

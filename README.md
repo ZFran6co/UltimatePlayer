@@ -2,7 +2,7 @@
 
 Lecteur vidéo, audio et photo pour Windows 10 et 11 (64 bits), à usage personnel. On l'ouvre sur un fichier depuis l'Explorateur, puis on parcourt tous les autres fichiers du dossier avec les flèches du clavier. Il ajoute la vitesse de lecture, le passage en 2x quand on maintient le clic, et un découpage intégré (Cut).
 
-> **État du projet.** Le code de toutes les fonctions du cahier des charges est écrit. La logique (liste, tri, maintien 2x, Cut, suppression, réglages) passe 215 tests automatiques sous Linux et dans la CI Windows, et le test de fumée Windows (lancement, vidéo, photo, instance unique) réussit. L'interface **n'a pas encore été validée à la main sous Windows** : voir [docs/STATUT.md](docs/STATUT.md) pour le statut de chaque fonction et [docs/TESTS_MANUELS.md](docs/TESTS_MANUELS.md) pour la checklist à dérouler.
+> **État du projet (v0.2).** Le code de toutes les fonctions du cahier des charges et des corrections de la [demande 0.2](docs/DEMANDE_0.2.md) est écrit, sauf la mise à jour depuis le dépôt (lot 2). 252 tests automatiques passent sous Linux et dans la CI Windows, ainsi qu'un test d'interface Windows qui pilote réellement l'application (51 vérifications). L'interface **n'a pas encore été validée à la main sous Windows** : voir [docs/STATUT.md](docs/STATUT.md) pour le statut de chaque fonction et [docs/TESTS_MANUELS.md](docs/TESTS_MANUELS.md) pour la checklist à dérouler.
 
 ## Installation
 
@@ -63,7 +63,7 @@ Les raccourcis sont désactivés pendant la saisie dans un champ (temps du Cut).
 
 Extensions reconnues : vidéo `.mp4 .mkv .avi .mov .wmv .webm .flv .mpg .mpeg .ts .m4v .mts .m2ts .3gp .vob .ogv .asf`, animation `.gif`, audio `.mp3 .m4a .aac .flac .wav .ogg .opus .wma`, image `.jpg .jpeg .png .webp .bmp .tif .tiff .avif .heic`. Le Cut s'applique aux conteneurs couverts par ses tests : `.mp4 .mkv .avi .mov .wmv .webm .flv .mpg .mpeg .ts .m4v`.
 
-Reconnaître une extension ne veut pas dire qu'elle est compatible : un format ne sera déclaré compatible qu'après un décodage réel sous Windows (checklist des tests manuels). À ce jour, seuls H.264/AAC (MP4) et VP9/Opus (WebM) ont été décodés, par FFmpeg, dans les tests automatiques du Cut. AVIF et HEIC nécessitent les extensions d'images de Windows ; sans elles, l'application affiche « Format non pris en charge sur cet ordinateur ».
+Reconnaître une extension ne veut pas dire qu'elle est compatible : un format n'est déclaré compatible qu'après un décodage réel. Depuis la v0.2, le test d'interface de la CI ouvre un échantillon de chacun des 17 conteneurs vidéo dans l'application publiée, sous Windows, et vérifie que LibVLC affiche la première image. Chaque conteneur n'est testé qu'avec un seul codec (par exemple H.264/AAC en MP4, VP9/Opus en WebM, MPEG-2 en VOB, Theora/Vorbis en OGV) : un fichier qui utilise un autre codec reste à essayer. AVIF et HEIC nécessitent les extensions d'images de Windows ; sans elles, l'application affiche « Format non pris en charge sur cet ordinateur ».
 
 ### Fichiers écrits par l'application
 
