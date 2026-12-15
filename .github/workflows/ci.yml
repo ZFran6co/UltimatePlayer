@@ -199,7 +199,7 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             # Release déjà créée à la main sur GitHub (ce qui a créé l'étiquette) : on la complète.
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "UltimatePlayer ${TAG#v}" $prerelease --notes-file notes.md
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Ultimate Player ${TAG#v}" $prerelease --notes-file notes.md
           else
-            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "UltimatePlayer ${TAG#v}" $prerelease --notes-file notes.md
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Ultimate Player ${TAG#v}" $prerelease --notes-file notes.md
           fi
