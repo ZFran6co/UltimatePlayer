@@ -221,7 +221,9 @@ function Test-Playing {
     }
     Start-Sleep -Milliseconds 300
     $endTime = Get-ElapsedText
-    $timeAdvanced = ($null -ne $startTime) -and ($null -ne $endTime) -and ($startTime -ne $endTime)
+    # HUD masqué : la barre de lecture n'est plus exposée à UI Automation (texte vide) ; seule l'image fait foi.
+    $timeReadable = (-not [string]::IsNullOrWhiteSpace($startTime)) -and (-not [string]::IsNullOrWhiteSpace($endTime))
+    $timeAdvanced = (-not $timeReadable) -or ($startTime -ne $endTime)
     if (-not ($imageChanged -and $timeAdvanced)) { Write-Host "     (image modifiée : $imageChanged ; temps : « $startTime » → « $endTime »)" }
     return $imageChanged -and $timeAdvanced
 }
