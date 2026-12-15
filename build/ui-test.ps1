@@ -558,8 +558,28 @@ try {
     else { Fail 'Barre du bas : bouton de vitesse, roue dentée ou plein écran introuvable' }
 
     $mark = Get-LogMark
-    Click-Element (Find-Element 'SpeedButton'); Start-Sleep -Milliseconds 500
-    Check (Test-Shown 'SpeedMenuTitle') 'Bouton « x1 » : le menu des vitesses s''ouvre'
+    $button = Find-Element 'SpeedButton'
+    $r = $button.Current.BoundingRectangle
+    $px = [int]($r.X + $r.Width / 2); $py = [int]($r.Y + $r.Height / 2)
+    Move-Mouse $px $py; Start-Sleep -Milliseconds 200
+    $under = $ae::FromPoint((New-Object System.Windows.Point($px, $py)))
+    Write-Host "::notice::Sous le curseur ($px,$py) : « $($under.Current.Name) » [$($under.Current.AutomationId)] $($under.Current.ControlType.ProgrammaticName) ; bouton $([int]$r.X),$([int]$r.Y) $([int]$r.Width)x$([int]$r.Height), actif : $($button.Current.IsEnabled)"
+    Click-Left $px $py; Start-Sleep -Milliseconds 500
+    $opened = Test-Shown 'SpeedMenuTitle'
+    Check $opened 'Bouton « x1 » : le menu des vitesses s''ouvre au clic'
+    if (-not $opened) {
+        # Diagnostic : le bouton répond-il quand UI Automation l'actionne, et la roue dentée au vrai clic ?
+        Invoke-Element 'SpeedButton'; Start-Sleep -Milliseconds 400
+        $invoked = Test-Shown 'SpeedMenuTitle'
+        Write-Host "::notice::Bouton de vitesse actionné par UI Automation : menu ouvert = $invoked"
+        if (-not $invoked) { Invoke-Element 'SpeedButton'; Start-Sleep -Milliseconds 300 }
+        if ($invoked) { Invoke-Element 'SpeedButton'; Start-Sleep -Milliseconds 300 } # referme
+        Click-Element (Find-Element 'QuickMenuButton'); Start-Sleep -Milliseconds 400
+        $quick = Test-Shown 'OpenCutMenuItem'
+        Write-Host "::notice::Roue dentée au vrai clic : menu rapide ouvert = $quick"
+        if ($quick) { Click-Element (Find-Element 'QuickMenuButton'); Start-Sleep -Milliseconds 300 }
+        Invoke-Element 'SpeedButton'; Start-Sleep -Milliseconds 400 # la suite du scénario porte sur le menu lui-même
+    }
     $named = @($script:speedLabels | Where-Object { $null -ne (Find-Named $_) })
     Write-Host "::notice::Menu des vitesses : lignes lues par UI Automation = $($named -join ' ; ')"
     Save-Shot '15-menu-vitesses.png'
@@ -572,6 +592,7 @@ try {
     Check (Test-Playing) 'Menu des vitesses : la lecture continue'
     $mark = Get-LogMark
     Click-Element (Find-Element 'SpeedButton'); Start-Sleep -Milliseconds 500
+    if ((-not $opened) -and (-not (Test-Shown 'SpeedMenuTitle'))) { Invoke-Element 'SpeedButton'; Start-Sleep -Milliseconds 400 }
     $reopened = Test-Shown 'SpeedMenuTitle'
     Check $reopened 'Menu des vitesses : rouvert'
     if ($reopened) {
@@ -584,6 +605,7 @@ try {
     $mark = Get-LogMark
     Wake-Hud
     Click-Element (Find-Element 'SpeedButton'); Start-Sleep -Milliseconds 500
+    if ((-not $opened) -and (-not (Test-Shown 'SpeedMenuTitle'))) { Invoke-Element 'SpeedButton'; Start-Sleep -Milliseconds 400 }
     $row = Find-SpeedRow 'Normale (1x)'
     if ($null -ne $row) { Click-Rect $row }
     Check (Wait-Log $mark 'vitesse 1x appliquée' 3) 'Menu des vitesses : retour à 1x'
