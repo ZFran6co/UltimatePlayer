@@ -3,31 +3,39 @@
 Règle du cahier des charges : une fonction est **terminée et testée** quand ses tests de tous les niveaux requis ont réussi ; **implémentée, non validée sous Windows** quand seul le niveau A a réussi ; **à développer** sinon.
 
 - **Niveau A** : tests xUnit de `Core`. **215/215 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
-- **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.5.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). La création de la release sur étiquette `v*` n'a pas encore été exécutée.
+- **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.10.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). La création de la release sur étiquette `v*` n'a pas encore été exécutée.
 - **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md). **Pas encore exécuté.**
 
-Mis à jour le 15 décembre 2026, après le 5ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
+Mis à jour le 15 décembre 2026, après le 10ᵉ passage de la CI. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
 
 ### Test de fumée (niveau B) du 15 décembre 2026
 
-Sur le runner Windows (sans GPU ni carte son), dans un dossier `UltimatePlayer smoke été` (espaces et accent). Résultats des passages 2, 4 et 5 :
+Sur le runner Windows (sans GPU ni carte son), dans un dossier `UltimatePlayer smoke été` (espaces et accent), passage 10 :
 
 | Vérification | Résultat |
 |---|---|
-| Lancement avec un clip en argument, comme depuis l'Explorateur | Réussi à chaque passage (LibVLC 3.0.24) |
-| Seconde instance lancée avec une photo | Réussi : elle passe la main et se ferme ; la photo s'affiche dans la première fenêtre (37 à 230 ms selon le passage) |
-| Captures d'écran (artefact `smoke-test`) | 1024 × 768, 84 à 85 couleurs distinctes pour la vidéo, 58 pour la photo : l'image n'est ni noire ni vide (à regarder toi-même dans l'artefact) |
-| Journal | Version affichée (`0.0.0-ci.5`), chemin écrit avant chaque ouverture, chronos présents, aucune erreur |
+| Lancement avec un clip en argument, comme depuis l'Explorateur | Réussi (LibVLC 3.0.24) |
+| Seconde instance lancée avec une photo | Réussi : elle passe la main et se ferme ; la photo s'affiche dans la première fenêtre en 33 ms |
+| Captures d'écran (artefact `smoke-test`) | 1024 × 768, environ 85 couleurs distinctes pour la vidéo, 58 pour la photo : l'image n'est ni noire ni vide (à regarder toi-même dans l'artefact) |
+| Journal | Version affichée, chemin écrit avant chaque ouverture, chronos présents, aucune erreur, aucun gel de l'interface après le démarrage |
 
-Chronos du démarrage à froid (double-clic → première image ; cible : 1,0 s) :
+Chronologie du démarrage à froid (cible du cahier : 1,0 s sur SSD), en ms depuis le lancement du processus :
 
-| Passage | Ouverture → première image | Depuis le lancement du processus | Remarque |
-|---|---|---|---|
-| 2 | 51 ms | 1 240 ms | Contrôles construits avant l'ouverture |
-| 4 | 727 ms | 1 625 ms | Contrôles construits pendant le décodage : première image retardée, corrigé au passage 5 |
-| 5 | 41 ms | 5 728 ms | Contrôles construits après la première image. Runner très lent ce jour-là (LibVLC initialisé en 3,2 s au lieu de 0,5 s, analyse de 3 fichiers en 2,5 s au lieu de 10 ms) |
+| Étape | Passage 10 |
+|---|---|
+| Première ligne du journal (chargement de .NET) | ≈ 690 |
+| Fenêtre principale construite | 1 220 |
+| Contrôles affichés (construction 63 ms, affichage 228 ms) | 1 647 |
+| Lecture demandée à LibVLC | 1 660 |
+| Première image vidéo (sortie vidéo créée, 334 ms après l'ouverture) | **1 991** |
 
-Les runners partagés varient trop pour juger la cible de 1,0 s : elle se mesure sur ton PC (niveau C, réglage « Journal des performances »).
+Sur ce runner, la cible de 1,0 s n'est pas atteinte. Le runner varie beaucoup d'un passage à l'autre : chargement de .NET entre 180 et 690 ms, initialisation de LibVLC entre 0,4 et 3,2 s. Il n'a pas de GPU (LibVLC y recrée trois fois sa sortie vidéo) et ne dit donc pas grand-chose de ton PC : la mesure qui compte est la tienne (niveau C). Si la cible n'est pas atteinte chez toi, les pistes sont, dans l'ordre : le cache des greffons LibVLC généré à l'installation, une fenêtre de contrôles plus légère (panneaux construits à la première ouverture) et le démarrage .NET.
+
+Enseignements des passages 2 à 10, appliqués dans le code :
+
+- Jusqu'au passage 7, la « première image » d'une vidéo était comptée au démarrage de la lecture, environ 300 ms trop tôt. Elle correspond désormais à la création de la sortie vidéo ; seul un son se mesure au démarrage de la lecture.
+- Afficher la fenêtre des contrôles pendant que LibVLC crée sa sortie vidéo a figé l'interface jusqu'à 17,6 s (passage 9). L'ordre est désormais fixe : contrôles affichés, puis surface vidéo confiée à LibVLC.
+- Un test reposant sur de vrais délais a échoué une fois sur le runner chargé (passage 3). Il est maintenant piloté par une minuterie manuelle.
 
 ## Lecture et navigation
 
