@@ -12,8 +12,10 @@ public class InstallerTests
 {
     private const string InstalledExecutable = @"{app}\UltimatePlayer.exe";
 
+    /// <summary>Script de l'installateur, fins de ligne normalisées (Git l'extrait en CRLF, cf. .gitattributes).</summary>
     private static string ReadScript() =>
-        File.ReadAllText(Path.Combine(TestTools.RepositoryRoot, "installer", "UltimatePlayer.iss"));
+        File.ReadAllText(Path.Combine(TestTools.RepositoryRoot, "installer", "UltimatePlayer.iss"))
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
 
     /// <summary>Valeurs écrites par l'installateur : (sous-clé, nom, donnée) des lignes « ValueType: string ».</summary>
     private static HashSet<(string Subkey, string Name, string Data)> InstallerValues()
