@@ -750,9 +750,9 @@ try {
     $frameA = Get-RegionHash
     Start-Sleep -Milliseconds 900
     Check ((Get-RegionHash) -eq $frameA) 'Image par image : Alt+→ met la lecture en pause (image fixe)'
-    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 800
+    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 1500
     $frameB = Get-RegionHash
-    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 800
+    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 1500
     $frameC = Get-RegionHash
     Check (($frameB -ne $frameA) -and ($frameC -ne $frameB)) 'Image par image : chaque Alt+→ affiche une nouvelle image'
     Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 2000
@@ -762,6 +762,8 @@ try {
     Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 2000
     $frameE = Get-RegionHash
     Check ($frameE -eq $frameA) 'Image par image : un second Alt+← recule encore d''une image exactement'
+    Write-Host "::notice::Image par image : A=$frameA B=$frameB C=$frameC D=$frameD E=$frameE"
+    ((Read-LogFrom $mark) -split "`r?`n" | Where-Object { $_ -match 'image (suivante|précédente)|déplacement à' }) | Select-Object -First 12 | ForEach-Object { Write-Host "     $_" }
     $frameLog = Read-LogFrom $mark
     Check (([regex]::Matches($frameLog, 'image suivante').Count -eq 3) -and ([regex]::Matches($frameLog, 'image précédente').Count -eq 2)) 'Image par image : 3 images suivantes et 2 précédentes demandées au moteur'
     Check (-not ($frameLog -match 'Ouverture : ')) 'Image par image : ni changement ni rechargement du clip'

@@ -371,12 +371,16 @@ public sealed class LibVlcEngine : IMediaEngine
     public void Pause() => Enqueue(() => _player?.SetPause(true));
 
     /// <summary>
-    /// Image par image. La position que rapporte LibVLC n'est qu'approchée (quelques centaines de millisecondes) : le
-    /// premier appui cale donc l'affichage sur la grille des images par une recherche précise (décodage depuis l'image
-    /// clé précédente) une demi-image avant l'image visée, ce qui affiche la première image dont l'horodatage suit, et
-    /// donne une position connue. Ensuite : image suivante par la commande « image suivante » de LibVLC (exacte), image
-    /// précédente (LibVLC 3 n'en a pas) par la même recherche précise, sur la même grille : avancer puis reculer revient
-    /// exactement à la même image (cadence fixe).
+    /// Image par image, dans les deux sens, par recherche précise sur la grille des images : LibVLC repart de l'image clé
+    /// précédente, décode jusqu'à une demi-image avant l'image visée et, en pause, affiche la première image dont
+    /// l'horodatage suit, c'est-à-dire l'image visée. Le premier appui part de la position rapportée par LibVLC (approchée,
+    /// à quelques images près), arrondie à la grille ; ensuite, chaque appui avance ou recule d'exactement une image
+    /// (cadence fixe) et avancer puis reculer revient à la même image.
+    /// <para>
+    /// La commande « image suivante » de LibVLC n'est pas utilisée : juste après une recherche en pause, l'image affichée
+    /// dépend d'une course entre le décodeur et la sortie vidéo (input_DecoderFrameNext demande l'image suivante à la
+    /// sortie avant que le décodeur l'ait produite), ce que le test d'interface a constaté.
+    /// </para>
     /// </summary>
     public void StepFrame(bool forward)
     {
@@ -397,21 +401,12 @@ public sealed class LibVlcEngine : IMediaEngine
 
             if (double.IsNaN(_stepMs))
             {
-                // Premier appui : calage sur l'image voisine de la position approchée.
-                var aligned = Math.Round(Math.Max(0, start.TotalMilliseconds) / frame) * frame;
-                _stepMs = Math.Max(0, aligned + (forward ? frame : -frame));
-                ShowFrameAt(_stepMs, frame);
+                // Premier appui : position approchée, arrondie à la grille des images.
+                _stepMs = Math.Round(Math.Max(0, start.TotalMilliseconds) / frame) * frame;
             }
-            else if (forward)
-            {
-                _player.NextFrame();
-                _stepMs += frame;
-            }
-            else
-            {
-                _stepMs = Math.Max(0, _stepMs - frame);
-                ShowFrameAt(_stepMs, frame);
-            }
+
+            _stepMs = Math.Max(0, _stepMs + (forward ? frame : -frame));
+            ShowFrameAt(_stepMs, frame);
 
             var shown = _stepMs;
             TimingLog(FormattableString.Invariant($"image {(forward ? "suivante" : "précédente")} ({shown:0} ms, image de {frame:0.##} ms)"));
