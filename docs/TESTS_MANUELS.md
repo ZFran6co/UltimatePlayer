@@ -20,7 +20,7 @@ Pour les mesures de temps : activer **Réglages, Diagnostic, Journal de performa
 
 **Test 14 — Image par image**
 - [ ] Pendant la lecture, Alt+→ : pause sur l'image suivante. Plusieurs Alt+→ : une image de plus à chaque fois (regarder un objet en mouvement).
-- [ ] Alt+← : l'image précédente. Noter si, sur certains clips (cadence variable, ShadowPlay), le recul saute parfois une image.
+- [ ] Alt+← : environ une image en arrière (recul approché avec LibVLC 3). Noter à quel point c'est gênant : un recul exact demanderait le moteur mpv.
 - [ ] Après des Alt+flèche, Espace relance la lecture normalement, son et image synchronisés.
 
 **Test 15 — Premier plan et forme de la fenêtre**
