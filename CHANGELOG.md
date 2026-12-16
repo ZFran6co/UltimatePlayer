@@ -2,6 +2,34 @@
 
 Les notes de chaque release GitHub sont tirées de ce fichier (section dont le titre commence par l'étiquette).
 
+## v0.4.0 — 16 décembre 2026
+
+Zoom corrigé pour les vidéos de téléphone, nouvelle barre de commandes inspirée de Films et TV, image par image, fenêtre adaptée à la vidéo et retour au premier plan. Les réglages existants sont conservés.
+
+**Corrections**
+
+- **Zoom : image réduite à une bande étroite, mini-carte décalée.** Cause : les vidéos de téléphone sont souvent enregistrées couchées et affichées tournées ; le zoom ignorait cette consigne, et LibVLC recadre l'image déjà tournée. Le recadrage demandé sortait alors de l'image, et LibVLC n'en affichait qu'une bande. Le zoom lit désormais l'orientation et calcule tout dans l'image affichée. Vérifié sur une vidéo de téléphone et sur des vidéos 16:9, 21:9 et 4:3, de 125 à 300 %, jusqu'aux quatre coins.
+- **Fenêtre qui ne revenait pas au premier plan.** Cause : les commandes sont dans une fenêtre transparente qui ne s'active pas au clic ; cliquer sur la vidéo ne ramenait donc jamais Ultimate Player devant, seule sa barre de titre le faisait. Un clic sur la vidéo active maintenant la fenêtre principale, sans « toujours au premier plan ».
+- **Bandes noires sur les côtés en fenêtre.** Cause : une fenêtre de 1280×720 laisse, avec sa barre de titre, une zone vidéo un peu plus large que le 16:9. En mode fenêtré, la hauteur de la fenêtre suit maintenant la forme des vidéos horizontales, sans étirer ni rogner l'image (réglage « Adapter la fenêtre à la forme de la vidéo »).
+
+**Nouveautés**
+
+- **Barre de commandes** : volume en bas à gauche (haut-parleur, barre précise de 0 à 100 %, pourcentage) ; au centre précédent, −10 s, lecture / pause (bouton rond, plus grand), +30 s et suivant, avec des icônes simples ; à droite x1, engrenage et plein écran ; temps écoulé et durée de part et d'autre de la barre de progression. Le menu des vitesses est classé en Ralenti, Vitesse normale et Lecture accélérée. Maj+→ garde son pas de 10 s.
+- **Image par image** : Alt+→ met en pause et avance d'exactement une image ; Alt+← recule d'environ une image (LibVLC 3 ne permet pas de recul exact, voir `docs/DECODAGE.md`).
+
+**Inchangé, à décider**
+
+- Le court silence au retour de x2 à x1 reste celui de la v0.3. Avec LibVLC 3, un changement de vitesse sans aucune coupure n'est pas possible proprement (le son est préparé 2 s à l'avance). La solution envisagée est le moteur mpv, qui permettrait aussi le recul exact image par image. Elle n'est pas faite dans cette version (voir `docs/STATUT.md`).
+
+**Validé**
+
+- 287 tests automatiques, sous Linux et dans la CI Windows.
+- Test d'interface Windows : 194 vérifications réussies, dont la disposition de la barre (lecture / pause centré au pixel près, tous les boutons sur une même ligne), le volume (clic sur la barre, valeur précise, flèche haut, moteur audio), +30 s et −10 s, l'image par image, la vidéo de téléphone (même zone sous le curseur après le zoom, mini-carte en portrait), les vidéos 21:9 et 4:3 de 125 à 300 % et leurs quatre coins, les bandes noires remplies en plein écran, et le retour au premier plan devant une autre fenêtre.
+
+**À vérifier par toi**
+
+- L'aspect de la nouvelle barre et des icônes, le ressenti de l'image par image, le zoom sur tes propres vidéos de téléphone et ShadowPlay, la fenêtre qui s'adapte : tests 12 à 15 de `docs/TESTS_MANUELS.md`.
+
 ## v0.3.0 — 15 décembre 2026
 
 Corrections de lecture, barre de fenêtre en plein écran, nouvelle barre du bas et zoom revu. La mise à jour depuis le dépôt n'est toujours pas incluse. Les réglages existants sont conservés.

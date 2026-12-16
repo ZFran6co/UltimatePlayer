@@ -2,12 +2,12 @@
 
 Règle du cahier des charges : une fonction est **terminée et testée** quand ses tests de tous les niveaux requis ont réussi ; **implémentée, non validée sous Windows** quand seul le niveau A a réussi ; **à développer** sinon.
 
-- **Niveau A** : tests xUnit de `Core`. **269/269 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
+- **Niveau A** : tests xUnit de `Core`. **287/287 réussis** sous Linux (SDK .NET 10.0.116, FFmpeg 6.1.1) et dans la CI Windows (`windows-latest`, Windows 10.0.26100, FFmpeg 7.1.1).
 - **Niveau B** : CI Windows. **Réussi** : compilation sans avertissement, tests, publication autonome, installateur `UltimatePlayer-Setup-0.0.0-ci.10.exe` compilé, archive portable et `SHA256SUMS.txt` ; test de fumée (détail ci-dessous). Release `v0.1.0` publiée par la CI (passage 12) : installateur, archive portable et `SHA256SUMS.txt`, notes tirées de `CHANGELOG.md`.
-- **Niveau B, test d'interface** (`build/ui-test.ps1`) : l'application publiée est pilotée par UI Automation et de vrais clics de souris sur le runner Windows. **136 vérifications sur 136 réussies** au passage 6 du dépôt public (version 0.3) ; détail plus bas.
+- **Niveau B, test d'interface** (`build/ui-test.ps1`) : l'application publiée est pilotée par UI Automation et de vrais clics de souris sur le runner Windows. **194 vérifications réussies, aucune en échec** au passage 12 du dépôt public (version 0.4) ; détail plus bas.
 - **Niveau C** : checklist manuelle sous Windows, [TESTS_MANUELS.md](TESTS_MANUELS.md). **Pas encore exécuté.**
 
-Mis à jour le 15 décembre 2026 : version 0.3, après le 6ᵉ passage de la CI du dépôt public. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
+Mis à jour le 16 décembre 2026 : version 0.4, après le 12ᵉ passage de la CI du dépôt public. Sont **terminées et testées** les seules fonctions dont tous les tests prévus relèvent du niveau A (ou A et B). Toutes les autres attendent tes tests manuels (niveau C) : elles restent « implémentées, non validées sous Windows », avec la mention « B réussi » quand le test de fumée les couvre.
 
 ### Test de fumée (niveau B) du 15 décembre 2026
 
@@ -37,6 +37,19 @@ Enseignements des passages 2 à 10, appliqués dans le code :
 - Jusqu'au passage 7, la « première image » d'une vidéo était comptée au démarrage de la lecture, environ 300 ms trop tôt. Elle correspond désormais à la création de la sortie vidéo ; seul un son se mesure au démarrage de la lecture.
 - Afficher la fenêtre des contrôles pendant que LibVLC crée sa sortie vidéo a figé l'interface jusqu'à 17,6 s (passage 9). L'ordre est désormais fixe : contrôles affichés, puis surface vidéo confiée à LibVLC.
 - Un test reposant sur de vrais délais a échoué une fois sur le runner chargé (passage 3). Il est maintenant piloté par une minuterie manuelle.
+
+## Version 0.4 (zoom, barre de commandes, image par image, fenêtre)
+
+| Demande | Statut | Cause trouvée / réalisation | Tests |
+|---|---|---|---|
+| Zoom : bandes parasites, image en bande étroite, mini-carte décalée | Corrigée, A et B réussis ; C à faire (tes vidéos) | Vidéos de téléphone enregistrées couchées : l'orientation n'était pas lue, et LibVLC 3 recadre l'image déjà tournée ; le recadrage sortait de l'image et LibVLC n'en montrait qu'une bande. Orientation lue (noms EXIF), calculs dans l'image affichée, recadrage dans le repère de LibVLC | A : `VideoZoomTests` (32 cas : 6 ratios et orientations × 3 zones × 4 niveaux × 4 coins, correspondance EXIF) ; B : vidéo de téléphone (même zone sous le curseur, recadrage 720×641 pour 720×640, bandes latérales normales seulement, mini-carte en portrait) ; 21:9 et 4:3 de 125 à 300 % et quatre coins à 200 % ; plein écran : bande de 100 % remplie à 150 % |
+| Coupure du son au retour de x2 à x1 | **Non corrigée** (comportement de la v0.3) | LibVLC 3 prépare le son 2 s à l'avance ; sans relance, repositionnement ou son déformé, pas de solution propre avec ce moteur. Piste : moteur mpv (changement de vitesse sans vider le son, recul image par image exact). Non entrepris : il faut d'abord vérifier une compilation de libmpv sous LGPL et d'origine sûre | — |
+| Barre de commandes façon Films et TV | Implémentée, B réussi ; C à faire (aspect) | Volume + pourcentage à gauche, précédent / −10 s / lecture / +30 s / suivant au centre, x1 / engrenage / plein écran à droite ; icônes −10 / +30 dessinées (pas de ressources de Microsoft) ; menu des vitesses en trois familles | A : `PlaybackTests` (familles) ; B : disposition (lecture / pause centré à 0 px près, ordre, une seule ligne), volume (clic à 27 %, 63 %, flèche haut, moteur), +30 s (59 → 90 s), −10 s (90 → 81 s), lecture / pause |
+| Bandes latérales en fenêtre | Implémentée, B réussi ; C à faire | Zone vidéo plus large que le 16:9 à cause de la barre de titre ; hauteur de la fenêtre adaptée aux vidéos horizontales, bornée à l'écran ; vidéos verticales inchangées ; réglage désactivable | B : 16:9 → 1028×578, 21:9 → 1028×441, 4:3 → hauteur maximale de l'écran, fenêtre toujours dans l'écran, vidéo verticale sans changement |
+| Image par image (Alt+flèches) | Image suivante exacte, B réussi ; **image précédente approchée** | Suivante : commande native de LibVLC. Précédente : recherche précise, limitée par LibVLC 3 (position de départ approchée, recherche arrêtée sur l'horodatage de décodage, voir [DECODAGE.md](DECODAGE.md#image-par-image)) ; menu système de Windows neutralisé au relâchement d'Alt | A : raccourcis (`ViewerLogicTests`) ; B : pause, 3 images suivantes distinctes, le recul change d'image, Espace relance ; recul exact constaté **non** sur la vidéo de test |
+| Premier plan de la fenêtre | Corrigée, B réussi | La fenêtre des contrôles ne s'active pas au clic (voulu pour le clavier) : un clic sur la vidéo active désormais la fenêtre principale, sans « toujours au premier plan » | B : autre fenêtre devant, clic sur la vidéo → Ultimate Player au premier plan et devant elle, pas de « toujours au premier plan », l'autre fenêtre peut repasser devant |
+
+**Test d'interface (niveau B), version 0.4** : 194 vérifications réussies au passage 12. Les passages 9 à 11 ont mis au jour : le repère du recadrage de LibVLC pour les vidéos tournées (corrigé), la commande « image suivante » peu fiable juste après une recherche en pause, et la recherche précise qui ne tombe pas toujours sur l'image visée (d'où le recul approché).
 
 ## Version 0.3 (vitesse, plein écran, zoom)
 
