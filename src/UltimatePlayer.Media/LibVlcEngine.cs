@@ -371,10 +371,12 @@ public sealed class LibVlcEngine : IMediaEngine
     public void Pause() => Enqueue(() => _player?.SetPause(true));
 
     /// <summary>
-    /// Image suivante : commande « image suivante » de LibVLC, exacte (une image décodée de plus). Image précédente :
-    /// LibVLC 3 n'en a pas ; recherche précise (décodage depuis l'image clé précédente) d'une demi-image avant l'image
-    /// voulue, ce qui affiche la première image dont l'horodatage la suit, c'est-à-dire l'image voulue. La position de
-    /// départ est celle que rapporte LibVLC, puis elle est tenue à jour image par image.
+    /// Image par image. La position que rapporte LibVLC n'est qu'approchée (quelques centaines de millisecondes) : le
+    /// premier appui cale donc l'affichage sur la grille des images par une recherche précise (décodage depuis l'image
+    /// clé précédente) une demi-image avant l'image visée, ce qui affiche la première image dont l'horodatage suit, et
+    /// donne une position connue. Ensuite : image suivante par la commande « image suivante » de LibVLC (exacte), image
+    /// précédente (LibVLC 3 n'en a pas) par la même recherche précise, sur la même grille : avancer puis reculer revient
+    /// exactement à la même image (cadence fixe).
     /// </summary>
     public void StepFrame(bool forward)
     {
@@ -388,25 +390,27 @@ public sealed class LibVlcEngine : IMediaEngine
             }
 
             var frame = _frameMs;
-            if (double.IsNaN(_stepMs))
-            {
-                _stepMs = Math.Max(0, start.TotalMilliseconds);
-            }
-
             if (_player.IsPlaying)
             {
                 _player.SetPause(true);
             }
 
-            if (forward)
+            if (double.IsNaN(_stepMs))
+            {
+                // Premier appui : calage sur l'image voisine de la position approchée.
+                var aligned = Math.Round(Math.Max(0, start.TotalMilliseconds) / frame) * frame;
+                _stepMs = Math.Max(0, aligned + (forward ? frame : -frame));
+                ShowFrameAt(_stepMs, frame);
+            }
+            else if (forward)
             {
                 _player.NextFrame();
                 _stepMs += frame;
             }
-            else if (_player.IsSeekable)
+            else
             {
                 _stepMs = Math.Max(0, _stepMs - frame);
-                _player.Time = (long)Math.Max(0, Math.Round(_stepMs - (frame / 2)));
+                ShowFrameAt(_stepMs, frame);
             }
 
             var shown = _stepMs;
@@ -417,6 +421,15 @@ public sealed class LibVlcEngine : IMediaEngine
                 PositionChanged?.Invoke(this, EventArgs.Empty);
             });
         });
+    }
+
+    /// <summary>Recherche précise une demi-image avant <paramref name="frameMs"/> : LibVLC affiche l'image de cet instant.</summary>
+    private void ShowFrameAt(double frameMs, double frame)
+    {
+        if (_player is not null && _player.IsSeekable)
+        {
+            _player.Time = (long)Math.Max(0, Math.Round(frameMs - (frame / 2)));
+        }
     }
 
     public void Stop()

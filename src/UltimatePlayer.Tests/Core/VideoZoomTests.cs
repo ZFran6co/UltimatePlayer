@@ -238,16 +238,17 @@ public class VideoZoomTests
 
         // 150 % au centre : l'image affichée (759×1350) déborde seulement en hauteur.
         zoom.ZoomAt(800, 450, 1.5);
-        var crop = zoom.Crop()!.Value;
 
-        // Les deux tiers centraux de la hauteur affichée = les deux tiers centraux de la largeur enregistrée ;
-        // toute la largeur affichée = toute la hauteur enregistrée. Une fois redressé, le recadrage (1080×1280)
-        // a exactement la forme de l'image visible (759×900) : ni bande étroite, ni déformation.
-        Assert.Equal(1280, crop.Width);
-        Assert.Equal(1080, crop.Height);
-        Assert.Equal(320, crop.X);
-        Assert.Equal(0, crop.Y);
-        Assert.Equal(759.375 / 900, (double)crop.Height / crop.Width, 2);
+        // LibVLC recadre l'image redressée (1080×1920) : toute sa largeur, les deux tiers centraux de sa hauteur.
+        // Le recadrage (1080×1280) a exactement la forme de la partie visible (759×900) : ni bande étroite, ni déformation.
+        var crop = zoom.Crop()!.Value;
+        Assert.Equal(new CropRect(0, 320, 1080, 1280), crop);
+        Assert.Equal(759.375 / 900, (double)crop.Width / crop.Height, 2);
+
+        // Repère de l'image enregistrée (autre moteur) : les deux tiers centraux de sa largeur, toute sa hauteur.
+        zoom.CropInShownImage = false;
+        crop = zoom.Crop()!.Value;
+        Assert.Equal(new CropRect(320, 0, 1280, 1080), crop);
     }
 
     [Fact]
@@ -264,7 +265,7 @@ public class VideoZoomTests
 
         static CropRect ZoomTopLeftCorner(VideoOrientation orientation)
         {
-            var zoom = new VideoZoom();
+            var zoom = new VideoZoom { CropInShownImage = false };
             zoom.SetViewport(1000, 1000);
             zoom.SetVideo(1600, 900, orientation: orientation);
             var image = zoom.ImageRect();
@@ -343,16 +344,24 @@ public class VideoZoomTests
                     Assert.Equal(shownWidth / image.Width, region.Width, 6);
                     Assert.Equal(shownHeight / image.Height, region.Height, 6);
 
-                    // Le recadrage, une fois redressé, a la forme de ce qui est affiché (aucune déformation), au pixel près.
-                    var crop = zoom.Crop()!.Value;
+                    // Le recadrage (image redressée, comme LibVLC) a la forme de ce qui est affiché (aucune déformation),
+                    // au pixel près, et reste dans l'image ; dans le repère de l'image enregistrée, c'est la même zone tournée.
                     var swap = VideoZoom.SwapsAxes(orientation);
-                    var cropShownWidth = swap ? crop.Height : crop.Width;
-                    var cropShownHeight = swap ? crop.Width : crop.Height;
+                    var shownPixelsWide = swap ? height : width;
+                    var shownPixelsHigh = swap ? width : height;
+                    var crop = zoom.Crop()!.Value;
                     var expected = shownWidth / shownHeight;
-                    var tolerance = expected * ((2.0 / cropShownWidth) + (2.0 / cropShownHeight));
-                    Assert.InRange((double)cropShownWidth / cropShownHeight, expected - tolerance, expected + tolerance);
-                    Assert.InRange(crop.X, 0, width - crop.Width);
-                    Assert.InRange(crop.Y, 0, height - crop.Height);
+                    var tolerance = expected * ((2.0 / crop.Width) + (2.0 / crop.Height));
+                    Assert.InRange((double)crop.Width / crop.Height, expected - tolerance, expected + tolerance);
+                    Assert.InRange(crop.X, 0, shownPixelsWide - crop.Width);
+                    Assert.InRange(crop.Y, 0, shownPixelsHigh - crop.Height);
+
+                    zoom.CropInShownImage = false;
+                    var stored = zoom.Crop()!.Value;
+                    Assert.InRange(stored.Width - (swap ? crop.Height : crop.Width), -1, 1);
+                    Assert.InRange(stored.Height - (swap ? crop.Width : crop.Height), -1, 1);
+                    Assert.InRange(stored.X, 0, width - stored.Width);
+                    Assert.InRange(stored.Y, 0, height - stored.Height);
                 }
             }
         }

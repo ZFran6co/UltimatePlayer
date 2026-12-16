@@ -92,7 +92,8 @@ function New-Media([string] $path, [string[]] $codecArgs, [int] $seconds = 4, [s
 foreach ($n in 1..3) {
     $seconds = 10
     if ($n -eq 2) { $seconds = 300 } # clip principal : assez long pour tous les scénarios (2x, 3x compris)
-    if (-not (New-Media (Join-Path $clips ("0$n - clip.mp4")) @('-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'aac') $seconds '1280x720')) {
+    # Une image clé toutes les 2 s, comme les téléphones et les caméras (le recul image par image décode depuis la précédente).
+    if (-not (New-Media (Join-Path $clips ("0$n - clip.mp4")) @('-c:v', 'libx264', '-preset', 'veryfast', '-g', '60', '-pix_fmt', 'yuv420p', '-c:a', 'aac') $seconds '1280x720')) {
         throw "Génération du clip $n impossible."
     }
 }
@@ -745,7 +746,7 @@ try {
     # ----- 5 quater. Image par image (Alt+flèches) -----
     $mark = Get-LogMark
     Move-Mouse $script:cx $script:cy
-    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 800
+    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 1500 # premier appui : pause et calage sur une image (recherche précise)
     $frameA = Get-RegionHash
     Start-Sleep -Milliseconds 900
     Check ((Get-RegionHash) -eq $frameA) 'Image par image : Alt+→ met la lecture en pause (image fixe)'
@@ -754,11 +755,11 @@ try {
     Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 800
     $frameC = Get-RegionHash
     Check (($frameB -ne $frameA) -and ($frameC -ne $frameB)) 'Image par image : chaque Alt+→ affiche une nouvelle image'
-    Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 1500
+    Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 2000
     $frameD = Get-RegionHash
     Check ($frameD -ne $frameC) 'Image par image : Alt+← change d''image'
     Check ($frameD -eq $frameB) 'Image par image : Alt+← revient exactement à l''image précédente'
-    Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 1500
+    Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 2000
     $frameE = Get-RegionHash
     Check ($frameE -eq $frameA) 'Image par image : un second Alt+← recule encore d''une image exactement'
     $frameLog = Read-LogFrom $mark
@@ -883,10 +884,10 @@ try {
     $edge = Pan-Until { Drag-Middle $script:cx ($script:cy - 150) 0 300 } { param($c) $c.Y -eq 0 } $mark
     Check (($null -ne $edge) -and ($edge.Y -eq 0) -and (Test-CropSize $edge 2.0 1280 720)) "Zoom : arrêt au bord haut, sans bande ($(Format-Crop $edge))"
     $mark = Get-LogMark
-    $edge = Pan-Until { Drag-Middle $script:cx ($script:cy + 150) 0 (-300) } { param($c) ($c.Y + $c.H) -ge 718 } $mark
+    $edge = Pan-Until { Drag-Middle $script:cx ($script:cy + 60) 0 (-250) } { param($c) ($c.Y + $c.H) -ge 718 } $mark
     Check (($null -ne $edge) -and (($edge.Y + $edge.H) -ge 718) -and (Test-CropSize $edge 2.0 1280 720)) "Zoom : arrêt au bord bas, sans bande ($(Format-Crop $edge))"
     $mark = Get-LogMark
-    Drag-Middle $script:cx ($script:cy + 150) 0 (-300)
+    Drag-Middle $script:cx ($script:cy + 60) 0 (-250)
     Check (-not ((Read-LogFrom $mark) -match 'recadrage')) 'Zoom : au bord, continuer à tirer ne déplace plus rien'
 
     # Vitesse pendant le zoom : le zoom ne bouge pas.
@@ -1030,9 +1031,8 @@ try {
     $sideAfter = Get-ColorName (Get-PixelColor ($script:vx + 20) $script:cy)
     Save-Shot '21-telephone-zoom.png'
     Check ($colorAfter -eq $colorBefore) "Vidéo de téléphone : zoom 200 % sur le point visé, la même zone reste sous le curseur ($colorBefore → $colorAfter)"
-    $shown = $null
-    if ($null -ne $crop) { $shown = [pscustomobject]@{ W = $crop.H; H = $crop.W; X = 0; Y = 0 } } # recadrage en pixels enregistrés, redressé
-    Check (Test-CropSize $shown 2.0 720 1280) "Vidéo de téléphone : recadrage à la forme de l'image redressée, ni bande étroite ni déformation ($(Format-Crop $crop), attendu $($script:expectedCrop) une fois redressé)"
+    # LibVLC recadre l'image redressée (720x1280).
+    Check (Test-CropSize $crop 2.0 720 1280) "Vidéo de téléphone : recadrage à la forme de l'image redressée, ni bande étroite ni déformation ($(Format-Crop $crop), attendu $($script:expectedCrop))"
     Check (($topAfter -ne 'noir') -and ($sideAfter -eq 'noir')) "Vidéo de téléphone : l'image remplit la hauteur, seules les bandes latérales normales restent (haut : $topAfter, bord : $sideAfter)"
     Move-Mouse ($script:cx - 40) ($script:cy + 30); Start-Sleep -Milliseconds 500
     $map = Find-Element 'MiniMapImage'

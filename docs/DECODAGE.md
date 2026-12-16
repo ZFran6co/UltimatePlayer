@@ -55,6 +55,18 @@ Côté application, la v0.1 n'appliquait la vitesse qu'une fois par changement, 
 
 Le journal des performances écrit chaque changement : `Perf moteur : vitesse 2x appliquée, son relancé (position inchangée)`, et chaque repositionnement demandé par l'utilisateur : `Perf moteur : déplacement à … ms`. Le test d'interface de la CI vérifie qu'aucun repositionnement n'a lieu pendant les maintiens répétés et les changements de vitesse. Une suppression complète de tout effet sonore demanderait une sortie audio à faible latence propre à l'application, ou LibVLC 4, dont l'horloge a été réécrite mais qui n'existe pas encore en version stable.
 
+## Image par image
+
+Alt+→ et Alt+← (vidéo seulement) mettent la lecture en pause puis déplacent d'une image.
+
+- **Image suivante** : commande « image suivante » de LibVLC (`libvlc_media_player_next_frame`). Elle décode et affiche exactement l'image suivante dans l'ordre d'affichage, images B comprises, quelle que soit la cadence (fixe ou variable).
+- **Image précédente** : LibVLC 3 n'a pas de commande équivalente. Ultimate Player tient la position de l'image affichée (durée d'une image d'après la cadence du fichier) et demande une recherche précise une demi-image avant l'image voulue. LibVLC repart alors de l'image clé précédente, décode jusque-là, et affiche la première image dont l'horodatage suit la cible, c'est-à-dire l'image voulue. C'est un peu plus lent (une fraction de seconde selon l'espacement des images clés) et suppose une cadence régulière : sur un fichier à cadence variable, l'image obtenue peut être décalée d'une image. Le test d'interface de la CI vérifie, sur une vidéo à 30 images/s, qu'un recul ramène exactement l'image affichée avant le dernier avancement.
+- Le relâchement d'Alt n'ouvre plus le menu système de Windows (qui aurait ensuite capté les touches) ; Alt+Espace l'ouvre toujours.
+
+## Vidéos tournées (téléphones)
+
+Les téléphones enregistrent souvent l'image couchée et indiquent dans le fichier qu'il faut la tourner d'un quart de tour. LibVLC l'affiche redressée, mais le recadrage du zoom se donne dans l'image telle qu'elle est enregistrée. Avant la v0.4, le zoom ignorait cette consigne : pour une vidéo de téléphone, la partie recadrée n'avait pas la forme de l'image affichée, d'où une image réduite à une bande étroite et une mini-carte décalée. Le zoom lit désormais l'orientation (noms EXIF, comme LibVLC), fait tous ses calculs dans l'image affichée et ne convertit que le recadrage final vers l'image enregistrée. La miniature de la mini-carte est redressée si LibVLC la fournit couchée. Le journal des performances indique l'orientation lue : `Perf moteur : image 1280x720, pixels 1:1, orientation RightTop`.
+
 ## Clips NVIDIA ShadowPlay
 
 **À faire.** Le cahier des charges prévoit de régler les options de tolérance de LibVLC sur 3 à 5 clips problématiques. Ces clips n'ont pas encore été fournis : aucune option spécifique n'est appliquée pour l'instant.

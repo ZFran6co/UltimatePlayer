@@ -101,6 +101,12 @@ public sealed class VideoZoom
     /// <summary>Orientation de l'image enregistrée (l'affichage la redresse).</summary>
     public VideoOrientation Orientation => _orientation;
 
+    /// <summary>
+    /// Le moteur attend le recadrage dans l'image redressée (vrai, cas de LibVLC 3, qui tourne l'image avant de la
+    /// recadrer) ou dans l'image telle qu'elle est enregistrée (faux).
+    /// </summary>
+    public bool CropInShownImage { get; set; } = true;
+
     /// <summary>Vrai quand l'image affichée est la vidéo enregistrée tournée d'un quart de tour (largeur et hauteur échangées).</summary>
     public static bool SwapsAxes(VideoOrientation orientation) =>
         orientation is VideoOrientation.LeftTop or VideoOrientation.RightTop or VideoOrientation.RightBottom or VideoOrientation.LeftBottom;
@@ -111,7 +117,7 @@ public sealed class VideoZoom
     /// <summary>
     /// Taille de la vidéo enregistrée en pixels, forme de ses pixels (SAR) et orientation, connues à la première image.
     /// Tous les calculs se font ensuite dans l'image telle qu'elle est affichée (redressée) ; seul le recadrage
-    /// (<see cref="Crop"/>) est ramené aux pixels de la vidéo enregistrée, ceux qu'attend le moteur.
+    /// (<see cref="Crop"/>) est converti dans le repère qu'attend le moteur (<see cref="CropInShownImage"/>).
     /// </summary>
     public void SetVideo(int width, int height, int sarNum = 1, int sarDen = 1, VideoOrientation orientation = VideoOrientation.TopLeft)
     {
@@ -308,8 +314,9 @@ public sealed class VideoZoom
     }
 
     /// <summary>
-    /// Recadrage à demander au moteur, en pixels de la vidéo enregistrée ; null à 100 % (image entière, aucun recadrage).
-    /// Pour une vidéo tournée, la partie visible (calculée dans l'image affichée) est ramenée dans l'image enregistrée.
+    /// Recadrage à demander au moteur, en pixels ; null à 100 % (image entière, aucun recadrage). Selon
+    /// <see cref="CropInShownImage"/>, il est exprimé dans l'image redressée (une vidéo de téléphone 1920×1080 tournée y
+    /// mesure 1080×1920) ou ramené dans l'image enregistrée.
     /// </summary>
     public CropRect? Crop()
     {
@@ -318,15 +325,30 @@ public sealed class VideoZoom
             return null;
         }
 
-        var region = StoredRegion(Visible(), _orientation);
-        var left = (int)Math.Floor((region.Left * _videoWidth) + 1e-6);
-        var top = (int)Math.Floor((region.Top * _videoHeight) + 1e-6);
-        var right = (int)Math.Ceiling((region.Right * _videoWidth) - 1e-6);
-        var bottom = (int)Math.Ceiling((region.Bottom * _videoHeight) - 1e-6);
-        var width = Math.Clamp(right - left, 2, _videoWidth);
-        var height = Math.Clamp(bottom - top, 2, _videoHeight);
-        left = Math.Clamp(left, 0, _videoWidth - width);
-        top = Math.Clamp(top, 0, _videoHeight - height);
+        var swap = SwapsAxes(_orientation);
+        int pixelsWide, pixelsHigh;
+        VisibleRegion region;
+        if (CropInShownImage)
+        {
+            region = Visible();
+            pixelsWide = swap ? _videoHeight : _videoWidth;
+            pixelsHigh = swap ? _videoWidth : _videoHeight;
+        }
+        else
+        {
+            region = StoredRegion(Visible(), _orientation);
+            pixelsWide = _videoWidth;
+            pixelsHigh = _videoHeight;
+        }
+
+        var left = (int)Math.Floor((region.Left * pixelsWide) + 1e-6);
+        var top = (int)Math.Floor((region.Top * pixelsHigh) + 1e-6);
+        var right = (int)Math.Ceiling((region.Right * pixelsWide) - 1e-6);
+        var bottom = (int)Math.Ceiling((region.Bottom * pixelsHigh) - 1e-6);
+        var width = Math.Clamp(right - left, 2, pixelsWide);
+        var height = Math.Clamp(bottom - top, 2, pixelsHigh);
+        left = Math.Clamp(left, 0, pixelsWide - width);
+        top = Math.Clamp(top, 0, pixelsHigh - height);
         return new CropRect(left, top, width, height);
     }
 

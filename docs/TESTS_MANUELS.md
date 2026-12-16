@@ -4,6 +4,30 @@
 
 Pour les mesures de temps : activer **Réglages, Diagnostic, Journal de performance**. Chaque ouverture écrit alors une ligne `Perf ouverture → première image : … ms` dans le journal.
 
+## Version 0.4 (zoom, barre de commandes, image par image, fenêtre)
+
+**Test 12 — Zoom sur des vidéos variées**
+- [ ] Une vidéo filmée au téléphone en portrait : zoom à 150, 200 et 300 % ; l'image ne devient jamais une bande étroite, le point visé reste sous le curseur, la mini-carte est en portrait et son rectangle bleu correspond à ce qu'on voit.
+- [ ] Une vidéo 16:9, une 21:9 et une 4:3, en fenêtre puis en plein écran : à chaque niveau, aller dans les quatre coins (bouton central ou clic gauche maintenu) ; pas de zone noire hors de l'image, arrêt net aux bords.
+- [ ] Déplacer le rectangle de la mini-carte : la vue suit ; déplacer la vue : le rectangle suit.
+- [ ] Revenir à 100 % (molette, Z, bouton « 100 % ») puis changer de clip : image entière, centrée, sans mini-carte.
+
+**Test 13 — Barre de commandes**
+- [ ] Disposition : volume en bas à gauche, commandes de lecture au centre (lecture / pause plus grand), x1, engrenage et plein écran à droite, tout aligné.
+- [ ] −10 s et +30 s : icônes lisibles, déplacement immédiat de la durée indiquée.
+- [ ] Volume : glisser le curseur ; le pourcentage suit à l'unité près, le son change vraiment ; il est retrouvé au lancement suivant. Les flèches haut et bas le changent aussi.
+- [ ] Menu des vitesses : familles Ralenti, Vitesse normale, Lecture accélérée ; la vitesse en cours est cochée.
+
+**Test 14 — Image par image**
+- [ ] Pendant la lecture, Alt+→ : pause sur l'image suivante. Plusieurs Alt+→ : une image de plus à chaque fois (regarder un objet en mouvement).
+- [ ] Alt+← : l'image précédente. Noter si, sur certains clips (cadence variable, ShadowPlay), le recul saute parfois une image.
+- [ ] Après des Alt+flèche, Espace relance la lecture normalement, son et image synchronisés.
+
+**Test 15 — Premier plan et forme de la fenêtre**
+- [ ] Ultimate Player en fenêtre, une autre application devant lui en partie : un clic sur la vidéo ramène Ultimate Player devant. Cliquer ensuite sur l'autre application : elle repasse devant (Ultimate Player n'est pas « toujours au premier plan »).
+- [ ] Même chose après avoir ouvert puis fermé la page Windows des applications par défaut (bouton des réglages).
+- [ ] En fenêtre, une vidéo 16:9 : pas de bandes noires sur les côtés. Une vidéo verticale : la fenêtre ne change pas. Le réglage « Adapter la fenêtre à la forme de la vidéo » désactivé : la fenêtre ne bouge plus.
+
 ## Version 0.3 (vitesse, plein écran, zoom)
 
 Nouveautés et corrections de la version 0.3. La CI Windows en vérifie une partie automatiquement (`build/ui-test.ps1`) ; le son, le ressenti et l'aspect se jugent ici.
