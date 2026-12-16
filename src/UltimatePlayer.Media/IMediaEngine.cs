@@ -1,3 +1,5 @@
+using UltimatePlayer.Core.Playback;
+
 namespace UltimatePlayer.Media;
 
 /// <summary>Options d'ouverture d'un média.</summary>
@@ -28,8 +30,11 @@ public enum MediaState
 }
 
 /// <summary>Erreur de lecture.</summary>
-/// <summary>Taille de l'image décodée et forme de ses pixels (SAR), connues à la première image.</summary>
-public sealed record VideoGeometry(int Width, int Height, int SarNum, int SarDen);
+/// <summary>
+/// Taille de l'image décodée (telle qu'enregistrée), forme de ses pixels (SAR) et orientation (vidéos de téléphone
+/// enregistrées couchées), connues à la première image.
+/// </summary>
+public sealed record VideoGeometry(int Width, int Height, int SarNum, int SarDen, VideoOrientation Orientation = VideoOrientation.TopLeft);
 
 public sealed class MediaErrorEventArgs(string path, string message) : EventArgs
 {
@@ -109,6 +114,12 @@ public interface IMediaEngine : IDisposable
 
     /// <summary>Vitesse de lecture, changée sans interrompre la lecture.</summary>
     void SetRate(double rate);
+
+    /// <summary>
+    /// Image par image : met la lecture en pause et affiche l'image suivante (<paramref name="forward"/>) ou précédente.
+    /// Les appuis successifs avancent ou reculent d'une image chacun. La lecture ne reprend pas toute seule.
+    /// </summary>
+    void StepFrame(bool forward);
 
     /// <summary>Volume de 0 à 100.</summary>
     void SetVolume(int volume);

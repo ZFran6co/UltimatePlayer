@@ -41,6 +41,12 @@ public sealed partial class PlayerViewModel
             case PlayerCommand.SeekBackward:
                 SeekBackward();
                 break;
+            case PlayerCommand.FrameForward:
+                StepFrame(forward: true);
+                break;
+            case PlayerCommand.FrameBackward:
+                StepFrame(forward: false);
+                break;
             case PlayerCommand.VolumeUp:
                 ChangeVolume(+VolumeStep);
                 break;

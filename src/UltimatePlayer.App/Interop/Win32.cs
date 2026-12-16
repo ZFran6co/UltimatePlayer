@@ -21,6 +21,8 @@ internal static partial class Win32
     internal const uint SWP_NOACTIVATE = 0x0010;
     internal const uint SWP_NOOWNERZORDER = 0x0200;
     internal const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
+    internal const int WM_SYSCOMMAND = 0x0112;
+    internal const int SC_KEYMENU = 0xF100;
 
     internal delegate IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
 
@@ -106,10 +108,23 @@ internal static partial class Win32
     internal static partial bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
 
     /// <summary>Haut de l'écran qui contient la fenêtre, en pixels physiques (null si inconnu).</summary>
-    internal static int? MonitorTop(IntPtr hwnd)
+    internal static int? MonitorTop(IntPtr hwnd) => MonitorInfo(hwnd)?.rcMonitor.Top;
+
+    /// <summary>Zone de travail (écran moins la barre des tâches) de l'écran qui contient la fenêtre, en pixels physiques.</summary>
+    internal static RECT? WorkArea(IntPtr hwnd) => MonitorInfo(hwnd)?.rcWork;
+
+    private static MONITORINFO? MonitorInfo(IntPtr hwnd)
     {
         var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
         var info = new MONITORINFO { cbSize = (uint)Marshal.SizeOf<MONITORINFO>() };
-        return monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info) ? info.rcMonitor.Top : null;
+        return monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info) ? info : null;
     }
+
+    /// <summary>
+    /// Menu système ouvert au clavier (Alt seul ou F10, lParam nul) : refusé. Sans cela, relâcher Alt après Alt+flèche
+    /// (image par image) ferait entrer la fenêtre dans le menu système, qui capterait les touches suivantes.
+    /// Alt+Espace (lParam = espace) ouvre toujours le menu système.
+    /// </summary>
+    internal static bool IsKeyboardMenuRequest(int msg, IntPtr wParam, IntPtr lParam) =>
+        msg == WM_SYSCOMMAND && ((int)wParam.ToInt64() & 0xFFF0) == SC_KEYMENU && lParam == IntPtr.Zero;
 }

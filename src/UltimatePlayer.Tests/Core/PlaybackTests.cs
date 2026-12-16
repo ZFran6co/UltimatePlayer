@@ -163,4 +163,15 @@ public class PlaybackTests
         timer.AdvanceMs(1000);
         Assert.Equal(["a"], opened);
     }
+
+    [Fact]
+    public void Menu_des_vitesses_en_trois_familles()
+    {
+        Assert.Equal("Ralenti", PlaybackSpeeds.GroupHeader(0.25));
+        Assert.Null(PlaybackSpeeds.GroupHeader(0.75));
+        Assert.Equal("Vitesse normale", PlaybackSpeeds.GroupHeader(1.0));
+        Assert.Equal("Lecture accélérée", PlaybackSpeeds.GroupHeader(1.25));
+        Assert.Null(PlaybackSpeeds.GroupHeader(4.0));
+        Assert.Equal(3, PlaybackSpeeds.All.Count(v => PlaybackSpeeds.GroupHeader(v) is not null));
+    }
 }

@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   À lancer avec Windows PowerShell 5.1 (powershell.exe), qui fournit UI Automation.
-  Scénarios (version 0.3) :
+  Scénarios (version 0.4) :
     1. Panneau Cut : fermé à l'ouverture, ouvert depuis les paramètres, fermé par la croix, rouvert ; la vidéo continue.
     2. Clic droit : tout le HUD disparaît, la vidéo continue ; un tremblement ne le fait pas revenir, un vrai mouvement oui.
     3. Flèches latérales : suivant, précédent ; elles disparaissent avec le HUD.
@@ -20,6 +20,9 @@
     9. Décodage réel d'un échantillon de chaque conteneur vidéo déclaré (première image affichée par LibVLC).
    10. Bouton « Définir Ultimate Player comme lecteur par défaut » : associations écrites dans HKCU, message affiché.
    11. Fermeture par la croix de la barre de fenêtre en plein écran.
+  Ajouts de la version 0.4 : fenêtre adaptée à la forme de la vidéo, nouvelle barre (volume et pourcentage, commandes
+  centrales, −10 s / +30 s), image par image (Alt+flèches), retour au premier plan par un clic sur la vidéo, vidéos de
+  téléphone tournées, vidéos 21:9 et 4:3 (zoom jusqu'aux quatre coins), bandes noires remplies en plein écran.
   Les captures et le journal sont copiés dans OutDir (artefact de la CI).
 #>
 [CmdletBinding()]
@@ -39,6 +42,19 @@ public static class UiTestInput
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int command);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int x, int y, int width, int height, bool repaint);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+    public static uint ProcessAt(int x, int y)
+    {
+        POINT p; p.X = x; p.Y = y;
+        uint pid; GetWindowThreadProcessId(WindowFromPoint(p), out pid);
+        return pid;
+    }
     public const uint LeftDown = 0x02, LeftUp = 0x04, RightDown = 0x08, RightUp = 0x10, MiddleDown = 0x20, MiddleUp = 0x40;
     public static void Wheel(int delta) { mouse_event(0x0800, 0, 0, unchecked((uint)delta), UIntPtr.Zero); }
 }
@@ -86,6 +102,26 @@ $verticalClip = Join-Path $verticalDir 'verticale.mp4'
 if (-not (New-Media $verticalClip @('-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'aac') 20 '360x640')) {
     throw 'Génération de la vidéo verticale impossible.'
 }
+
+# Vidéo de téléphone : enregistrée couchée (1280x720) en quatre quarts de couleur, avec une consigne de rotation d'un quart
+# de tour (affichée en portrait). Sert à vérifier que le zoom vise bien ce que l'on voit.
+$phoneDir = Join-Path $root 'telephone'
+New-Item -ItemType Directory -Path $phoneDir | Out-Null
+$phonePlain = Join-Path $phoneDir 'plat.mp4'
+$phoneClip = Join-Path $phoneDir 'telephone.mp4'
+& $ffmpeg -hide_banner -loglevel error -y -f lavfi -i 'color=c=black:s=1280x720:r=30' -t 20 `
+    -vf 'drawbox=x=0:y=0:w=640:h=360:c=red:t=fill,drawbox=x=640:y=0:w=640:h=360:c=lime:t=fill,drawbox=x=0:y=360:w=640:h=360:c=blue:t=fill,drawbox=x=640:y=360:w=640:h=360:c=yellow:t=fill' `
+    -c:v libx264 -preset veryfast -pix_fmt yuv420p $phonePlain 2>&1 | Out-Null
+& $ffmpeg -hide_banner -loglevel error -y -display_rotation 90 -i $phonePlain -c copy $phoneClip 2>&1 | Out-Null
+if (-not (Test-Path $phoneClip)) { throw 'Génération de la vidéo de téléphone impossible.' }
+Remove-Item $phonePlain
+
+$ratioDir = Join-Path $root 'ratios'
+New-Item -ItemType Directory -Path $ratioDir | Out-Null
+$wideClip = Join-Path $ratioDir 'cinema-21x9.mp4'
+$classicClip = Join-Path $ratioDir 'tele-4x3.mp4'
+if (-not (New-Media $wideClip @('-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'aac') 30 '1680x720')) { throw 'Génération de la vidéo 21:9 impossible.' }
+if (-not (New-Media $classicClip @('-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-c:a', 'aac') 30 '960x720')) { throw 'Génération de la vidéo 4:3 impossible.' }
 
 # Un échantillon par conteneur vidéo déclaré (MediaFormats.VideoExtensions).
 $h264 = @('-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac')
@@ -198,7 +234,8 @@ function Find-Named([string] $name) {
 # Ligne du menu des vitesses : par son nom (bouton ou élément de liste), sinon par sa place dans la liste (11 lignes égales).
 $script:speedLabels = @('0,25x', '0,5x', '0,75x', 'Normale (1x)', '1,25x', '1,5x', '1,75x', '2x', '2,5x', '3x', '4x')
 function Find-SpeedRow([string] $label) {
-    $element = Find-Named $label
+    $element = Find-Button $label
+    if (($null -eq $element) -or $element.Current.IsOffscreen) { $element = Find-Named $label }
     if (($null -ne $element) -and (-not $element.Current.IsOffscreen)) { $script:speedRowFound = 'nom'; return $element.Current.BoundingRectangle }
     $list = Find-Element 'SpeedOptions'
     if (($null -eq $list) -or $list.Current.IsOffscreen) { $script:speedRowFound = 'aucun'; return $null }
@@ -279,9 +316,38 @@ function Drag-Middle([int] $x, [int] $y, [int] $dx, [int] $dy) {
     Start-Sleep -Milliseconds 300
 }
 
-# Répète un geste de déplacement jusqu'au bord voulu (6 fois au plus) ; rend le dernier recadrage.
+# Ouvre un fichier dans l'instance en cours (comme un double-clic dans l'Explorateur) et attend sa première image.
+function Open-InApp([string] $file) {
+    $mark = Get-LogMark
+    $second = Start-Process -FilePath $exe -ArgumentList "`"$file`"" -PassThru
+    if (-not $second.WaitForExit(15000)) { Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue }
+    $name = [regex]::Escape([System.IO.Path]::GetFileName($file))
+    $shown = Wait-Log $mark "première image : \d+ ms \(autre instance : $name\)" 15
+    Start-Sleep -Milliseconds 1200 # taille de l'image connue, fenêtre adaptée
+    Update-View
+    return $shown
+}
+
+function Get-PixelColor([int] $x, [int] $y) {
+    $bitmap = New-Object System.Drawing.Bitmap 1, 1
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    try { $graphics.CopyFromScreen($x, $y, 0, 0, $bitmap.Size); $c = $bitmap.GetPixel(0, 0); return [pscustomobject]@{ R = $c.R; G = $c.G; B = $c.B } }
+    finally { $graphics.Dispose(); $bitmap.Dispose() }
+}
+function Get-ColorName($c) {
+    if ($null -eq $c) { return 'inconnue' }
+    $max = [math]::Max($c.R, [math]::Max($c.G, $c.B))
+    if ($max -lt 60) { return 'noir' }
+    if ($c.R -gt 150 -and $c.G -gt 150 -and $c.B -lt 110) { return 'jaune' }
+    if ($c.R -gt 150 -and $c.G -lt 110 -and $c.B -lt 110) { return 'rouge' }
+    if ($c.G -gt 150 -and $c.R -lt 110 -and $c.B -lt 110) { return 'vert' }
+    if ($c.B -gt 150 -and $c.R -lt 110 -and $c.G -lt 110) { return 'bleu' }
+    return "autre($($c.R),$($c.G),$($c.B))"
+}
+
+# Répète un geste de déplacement jusqu'au bord voulu (10 fois au plus) ; rend le dernier recadrage.
 function Pan-Until([scriptblock] $gesture, [scriptblock] $reached, [long] $mark) {
-    for ($i = 0; $i -lt 6; $i++) {
+    for ($i = 0; $i -lt 10; $i++) {
         & $gesture
         $crop = Get-LastCrop $mark
         if (($null -ne $crop) -and (& $reached $crop)) { return $crop }
@@ -443,6 +509,7 @@ try {
     }
     Update-View
     Write-Host "Fenêtre : $($main.Current.Name) ($([int]$rect.Width)x$([int]$rect.Height), zone vidéo $($script:vw)x$($script:vh))"
+    Check ([math]::Abs($script:vw / $script:vh - 16 / 9) -lt 0.012) "Fenêtre : zone vidéo à la forme de la vidéo 16:9, sans bandes sur les côtés ($($script:vw)x$($script:vh))"
 
     # ----- 1. Panneau Cut -----
     Wake-Hud
@@ -553,16 +620,7 @@ try {
     Check (-not ($speedLog -match 'déplacement à \d+ ms')) 'Vitesse : aucun repositionnement de la lecture'
     Check (Test-Playing) 'Vitesse : la lecture continue'
 
-    Wake-Hud
-    $speedButton = Find-Element 'SpeedButton'
-    $gear = Find-Element 'QuickMenuButton'
-    $fullscreenButton = Find-Element 'FullscreenButton'
-    if (($null -ne $speedButton) -and ($null -ne $gear) -and ($null -ne $fullscreenButton)) {
-        $s = $speedButton.Current.BoundingRectangle; $g = $gear.Current.BoundingRectangle; $f = $fullscreenButton.Current.BoundingRectangle
-        Check (($s.X -lt $script:cx) -and ($g.X -gt $s.X) -and (($g.X - ($s.X + $s.Width)) -lt 16)) 'Barre du bas : vitesse à gauche, roue dentée juste à côté'
-        Check ($f.X -gt $script:cx) 'Barre du bas : plein écran à droite'
-    }
-    else { Fail 'Barre du bas : bouton de vitesse, roue dentée ou plein écran introuvable' }
+    # (disposition de la barre vérifiée après le menu des vitesses)
 
     $mark = Get-LogMark
     $button = Find-Element 'SpeedButton'
@@ -619,6 +677,96 @@ try {
     Start-Sleep -Milliseconds 300
     Check ((Get-Name 'SpeedButton') -eq 'x1') "Menu des vitesses : le bouton affiche de nouveau « x1 » ($(Get-Name 'SpeedButton'))"
     if (Test-Shown 'SpeedMenuTitle') { Send-Key '{ESC}'; Start-Sleep -Milliseconds 300 }
+
+    Wake-Hud
+    # Barre du bas : volume à gauche, lecture au centre, vitesse / paramètres / plein écran à droite, sur une même ligne.
+    $layout = @{}
+    foreach ($id in @('MuteButton', 'VolumeSlider', 'VolumePercent', 'PreviousButton', 'SeekBackButton', 'PlayPauseButton', 'SkipForwardButton', 'NextButton', 'SpeedButton', 'QuickMenuButton', 'FullscreenButton')) {
+        $element = Find-Element $id
+        if ($null -ne $element) { $layout[$id] = $element.Current.BoundingRectangle }
+    }
+    if ($layout.Count -eq 11) {
+        $mid = { param($r) $r.X + $r.Width / 2 }
+        $row = { param($r) $r.Y + $r.Height / 2 }
+        $play = $layout['PlayPauseButton']
+        Check (([math]::Abs((& $mid $play) - $script:cx) -le 3)) "Barre du bas : lecture / pause au milieu ($([int](& $mid $play)) pour $($script:cx))"
+        Check ($play.Width -gt $layout['SeekBackButton'].Width) 'Barre du bas : lecture / pause plus grand que les autres boutons'
+        Check (($layout['PreviousButton'].X -lt $layout['SeekBackButton'].X) -and ($layout['SeekBackButton'].X -lt $play.X) -and ($play.X -lt $layout['SkipForwardButton'].X) -and ($layout['SkipForwardButton'].X -lt $layout['NextButton'].X)) 'Barre du bas : précédent, −10 s, lecture, +30 s, suivant dans cet ordre'
+        Check (($layout['MuteButton'].X -lt $layout['VolumeSlider'].X) -and ($layout['VolumeSlider'].X -lt $layout['VolumePercent'].X) -and ((& $mid $layout['VolumePercent']) -lt $layout['PreviousButton'].X)) 'Barre du bas : haut-parleur, barre de volume et pourcentage en bas à gauche'
+        $s = $layout['SpeedButton']; $g = $layout['QuickMenuButton']; $f = $layout['FullscreenButton']
+        Check (($s.X -gt $layout['NextButton'].X) -and ($s.X -lt $g.X) -and ($g.X -lt $f.X) -and (($f.X + $f.Width) -gt ($script:vx + $script:vw - 30))) 'Barre du bas : x1, engrenage puis plein écran, tout à droite'
+        $rows = @($layout.Values | ForEach-Object { & $row $_ })
+        $spread = ($rows | Measure-Object -Maximum).Maximum - ($rows | Measure-Object -Minimum).Minimum
+        Check ($spread -le 3) "Barre du bas : tous les boutons sur une même ligne (écart $([int]$spread) px)"
+    }
+    else { Fail "Barre du bas : boutons introuvables ($($layout.Keys -join ', '))" }
+    Save-Shot '19-barre-du-bas.png'
+
+    # ----- 5 bis. Volume : barre précise, pourcentage, moteur -----
+    $mark = Get-LogMark
+    $slider = (Find-Element 'VolumeSlider').Current.BoundingRectangle
+    Click-Left ([int]($slider.X + $slider.Width * 0.3)) ([int]($slider.Y + $slider.Height / 2)); Start-Sleep -Milliseconds 400
+    $percent = Get-Name 'VolumePercent'
+    $value = -1
+    if ($percent -match '^(\d+) %$') { $value = [int]$Matches[1] }
+    Check (($value -ge 15) -and ($value -le 35)) "Volume : un clic sur la barre règle le volume à cet endroit ($percent)"
+    Check (Wait-Log $mark "volume $value %" 2) "Volume : appliqué au moteur audio (volume $value %)"
+    $mark = Get-LogMark
+    (Find-Element 'VolumeSlider').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(63); Start-Sleep -Milliseconds 300
+    Check (((Get-Name 'VolumePercent') -eq '63 %') -and (Wait-Log $mark 'volume 63 %' 2)) "Volume : n'importe quelle valeur de 0 à 100 % (63 % → « $(Get-Name 'VolumePercent') »)"
+    $mark = Get-LogMark
+    Send-Key '{UP}'; Start-Sleep -Milliseconds 300
+    Wake-Hud
+    Check ((Get-Name 'VolumePercent') -ne '63 %') "Volume : la flèche haut le change et le pourcentage suit ($(Get-Name 'VolumePercent'))"
+    (Find-Element 'VolumeSlider').GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue(80); Start-Sleep -Milliseconds 300
+    Check ((Get-Name 'VolumePercent') -eq '80 %') 'Volume : retour à 80 %'
+
+    # ----- 5 ter. Commandes centrales : −10 s, +30 s, lecture / pause -----
+    Wake-Hud
+    $before = Get-ElapsedSeconds
+    $mark = Get-LogMark
+    Click-Element (Find-Element 'SkipForwardButton'); Start-Sleep -Milliseconds 900
+    Wake-Hud
+    $after = Get-ElapsedSeconds
+    $seek = [regex]::Matches((Read-LogFrom $mark), 'déplacement à (\d+) ms')
+    Check (($null -ne $before) -and ($null -ne $after) -and ($after - $before -ge 29) -and ($after - $before -le 33)) "Bouton +30 s : la lecture avance de 30 s ($before → $after s)"
+    $before = $after
+    $mark = Get-LogMark
+    Click-Element (Find-Element 'SeekBackButton'); Start-Sleep -Milliseconds 900
+    Wake-Hud
+    $after = Get-ElapsedSeconds
+    Check (($null -ne $before) -and ($null -ne $after) -and ($before - $after -ge 8) -and ($before - $after -le 11)) "Bouton −10 s : la lecture recule de 10 s ($before → $after s)"
+    Click-Element (Find-Element 'PlayPauseButton'); Start-Sleep -Milliseconds 600
+    Check (-not (Test-Playing)) 'Bouton lecture / pause : pause'
+    Wake-Hud
+    Click-Element (Find-Element 'PlayPauseButton'); Start-Sleep -Milliseconds 600
+    Check (Test-Playing) 'Bouton lecture / pause : la lecture reprend'
+
+    # ----- 5 quater. Image par image (Alt+flèches) -----
+    $mark = Get-LogMark
+    Move-Mouse $script:cx $script:cy
+    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 800
+    $frameA = Get-RegionHash
+    Start-Sleep -Milliseconds 900
+    Check ((Get-RegionHash) -eq $frameA) 'Image par image : Alt+→ met la lecture en pause (image fixe)'
+    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 800
+    $frameB = Get-RegionHash
+    Send-Key '%{RIGHT}'; Start-Sleep -Milliseconds 800
+    $frameC = Get-RegionHash
+    Check (($frameB -ne $frameA) -and ($frameC -ne $frameB)) 'Image par image : chaque Alt+→ affiche une nouvelle image'
+    Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 1500
+    $frameD = Get-RegionHash
+    Check ($frameD -ne $frameC) 'Image par image : Alt+← change d''image'
+    Check ($frameD -eq $frameB) 'Image par image : Alt+← revient exactement à l''image précédente'
+    Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 1500
+    $frameE = Get-RegionHash
+    Check ($frameE -eq $frameA) 'Image par image : un second Alt+← recule encore d''une image exactement'
+    $frameLog = Read-LogFrom $mark
+    Check (([regex]::Matches($frameLog, 'image suivante').Count -eq 3) -and ([regex]::Matches($frameLog, 'image précédente').Count -eq 2)) 'Image par image : 3 images suivantes et 2 précédentes demandées au moteur'
+    Check (-not ($frameLog -match 'Ouverture : ')) 'Image par image : ni changement ni rechargement du clip'
+    Save-Shot '20-image-par-image.png'
+    Send-Key ' '; Start-Sleep -Milliseconds 600
+    Check (Test-Playing) 'Image par image : Espace relance la lecture (le menu système de Windows n''a pas pris le clavier)'
 
     # ----- 6. Zoom (clic droit maintenu + molette) -----
     Start-Sleep -Seconds 1
@@ -786,7 +934,14 @@ try {
     Move-Mouse $script:cx $script:cy; Start-Sleep -Milliseconds 2200
     Check (-not (Test-Shown 'WindowBarClose')) 'Plein écran : la barre disparaît quand la souris s''en éloigne'
 
-    # Zoom en plein écran : sans bandes, mini-carte affichée.
+    # Zoom en plein écran : l'écran du runner (4:3) laisse des bandes en haut et en bas à 100 % ; à 150 %, l'image les remplit.
+    $probe = Get-BandProbe
+    $dark = $null
+    if ($null -ne $probe) {
+        Click-Right ($script:cx - 100) $script:cy; Start-Sleep -Milliseconds 600
+        $dark = Get-BrightFraction $probe
+        Move-Mouse ($script:cx - 40) ($script:cy + 30); Start-Sleep -Milliseconds 400
+    }
     $mark = Get-LogMark
     Zoom-At $script:cx $script:cy 2
     Release-Right
@@ -794,6 +949,14 @@ try {
     Check (Test-CropSize $crop 1.5 1280 720) "Plein écran : zoom 150 % qui remplit l'écran ($(Format-Crop $crop), attendu $($script:expectedCrop))"
     Check (Test-Shown 'MiniMapResetButton') 'Plein écran : mini-carte affichée'
     Save-Shot '17-plein-ecran-zoom.png'
+    if ($null -ne $probe) {
+        Click-Right ($script:cx + 100) $script:cy; Start-Sleep -Milliseconds 600
+        $bright = Get-BrightFraction $probe
+        Write-Host "::notice::Bandes noires en plein écran : part d'image dans la bande de 100 % = $dark ; à 150 % = $bright"
+        Check (($dark -lt 0.1) -and ($bright -gt 0.6)) "Plein écran : plus de bandes noires à 150 % (image dans la bande : $dark → $bright)"
+        Move-Mouse ($script:cx - 40) ($script:cy + 30); Start-Sleep -Milliseconds 400
+    }
+    else { Fail 'Plein écran : bande noire attendue à 100 % sur l''écran 4:3 du runner, introuvable' }
     $mark = Get-LogMark
     Send-Key 'z'
     Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Plein écran : touche Z → 100 %'
@@ -841,6 +1004,112 @@ try {
     $mark = Get-LogMark
     Send-Key 'z'
     Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Vidéo verticale : retour à 100 %'
+
+    # ----- 8 bis. Vidéo de téléphone : enregistrée couchée, affichée en portrait -----
+    $windowBefore = @($script:vw, $script:vh)
+    $mark = Get-LogMark
+    Check (Open-InApp $phoneClip) 'Vidéo de téléphone : ouverte'
+    $orientation = [regex]::Match((Read-LogFrom $mark), 'orientation (\w+)').Groups[1].Value
+    Write-Host "::notice::Vidéo de téléphone : orientation lue par LibVLC = $orientation"
+    Check ($orientation -in @('RightTop', 'LeftBottom')) "Vidéo de téléphone : enregistrée couchée, reconnue ($orientation)"
+    Check (($script:vw -eq $windowBefore[0]) -and ($script:vh -eq $windowBefore[1])) 'Vidéo de téléphone : la fenêtre ne change pas pour une vidéo verticale'
+    # Image affichée : portrait (720x1280), centrée ; on vise le centre de son quart haut gauche.
+    $imageWidth = $script:vh * 720 / 1280
+    $px = [int]($script:vx + ($script:vw - $imageWidth) / 2 + $imageWidth * 0.25)
+    $py = [int]($script:vy + $script:vh * 0.3)
+    Click-Right ($script:cx + 200) $script:cy; Start-Sleep -Milliseconds 600 # HUD masqué : seule la vidéo est mesurée
+    $colorBefore = Get-ColorName (Get-PixelColor $px $py)
+    $sideBefore = Get-ColorName (Get-PixelColor ($script:vx + 20) $script:cy)
+    Check (($colorBefore -in @('rouge', 'vert', 'bleu', 'jaune')) -and ($sideBefore -eq 'noir')) "Vidéo de téléphone : affichée redressée, bandes latérales normales (visé : $colorBefore, bord : $sideBefore)"
+    $mark = Get-LogMark
+    Zoom-At $px $py 4
+    Release-Right
+    $crop = Get-LastCrop $mark
+    $colorAfter = Get-ColorName (Get-PixelColor $px $py)
+    $topAfter = Get-ColorName (Get-PixelColor $script:cx ($script:vy + 6))
+    $sideAfter = Get-ColorName (Get-PixelColor ($script:vx + 20) $script:cy)
+    Save-Shot '21-telephone-zoom.png'
+    Check ($colorAfter -eq $colorBefore) "Vidéo de téléphone : zoom 200 % sur le point visé, la même zone reste sous le curseur ($colorBefore → $colorAfter)"
+    $shown = $null
+    if ($null -ne $crop) { $shown = [pscustomobject]@{ W = $crop.H; H = $crop.W; X = 0; Y = 0 } } # recadrage en pixels enregistrés, redressé
+    Check (Test-CropSize $shown 2.0 720 1280) "Vidéo de téléphone : recadrage à la forme de l'image redressée, ni bande étroite ni déformation ($(Format-Crop $crop), attendu $($script:expectedCrop) une fois redressé)"
+    Check (($topAfter -ne 'noir') -and ($sideAfter -eq 'noir')) "Vidéo de téléphone : l'image remplit la hauteur, seules les bandes latérales normales restent (haut : $topAfter, bord : $sideAfter)"
+    Move-Mouse ($script:cx - 40) ($script:cy + 30); Start-Sleep -Milliseconds 500
+    $map = Find-Element 'MiniMapImage'
+    if ($null -ne $map) {
+        $r = $map.Current.BoundingRectangle
+        Check ($r.Height -gt $r.Width) "Vidéo de téléphone : mini-carte en portrait, comme l'image affichée ($([int]$r.Width)x$([int]$r.Height))"
+    }
+    else { Fail 'Vidéo de téléphone : mini-carte introuvable' }
+    $mark = Get-LogMark
+    Send-Key 'z'
+    Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Vidéo de téléphone : retour à 100 %'
+
+    # ----- 8 ter. Vidéos 21:9 et 4:3 : fenêtre adaptée, zoom 125 à 300 %, quatre coins -----
+    foreach ($case in @(@($wideClip, 1680, 720, '21:9'), @($classicClip, 960, 720, '4:3'))) {
+        $file = $case[0]; $w = $case[1]; $h = $case[2]; $label = $case[3]
+        Check (Open-InApp $file) "$($label) : vidéo ouverte"
+        $work = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+        $mainRect = (Get-MainWindow).Current.BoundingRectangle
+        $ratio = $script:vw / $script:vh
+        $fits = [math]::Abs($ratio - $w / $h) -lt 0.012
+        # Vidéo trop haute pour l'écran à cette largeur : fenêtre à la hauteur maximale, bandes latérales inévitables.
+        $limited = ($mainRect.Height -ge $work.Height - 2) -and ($ratio -gt $w / $h)
+        Check ($fits -or $limited) "$($label) : zone vidéo adaptée à la vidéo ($($script:vw)x$($script:vh)$(if ($limited) { ', hauteur limitée par l''écran' }))"
+        Check (($mainRect.Top -ge $work.Top - 1) -and ($mainRect.Bottom -le $work.Bottom + 1)) "$($label) : la fenêtre reste dans l'écran"
+        foreach ($level in @(@(1, 1.25), @(2, 1.5), @(4, 2.0), @(6, 3.0))) {
+            Send-Key 'z'; Start-Sleep -Milliseconds 300
+            $mark = Get-LogMark
+            Zoom-At $script:cx $script:cy $level[0]
+            Release-Right
+            $crop = Get-LastCrop $mark
+            Check (Test-CropSize $crop $level[1] $w $h) "$($label) : zoom $([int]($level[1] * 100)) % sans bande parasite ($(Format-Crop $crop), attendu $($script:expectedCrop))"
+        }
+        Send-Key 'z'; Start-Sleep -Milliseconds 300
+        Zoom-At $script:cx $script:cy 4
+        Release-Right
+        $corners = @(
+            @('haut gauche', 150, 150, { param($c) ($c.X -eq 0) -and ($c.Y -eq 0) }),
+            @('bas droit', -150, -150, { param($c) (($c.X + $c.W) -ge $w - 1) -and (($c.Y + $c.H) -ge $h - 1) }),
+            @('haut droit', -150, 150, { param($c) (($c.X + $c.W) -ge $w - 1) -and ($c.Y -eq 0) }),
+            @('bas gauche', 150, -150, { param($c) ($c.X -eq 0) -and (($c.Y + $c.H) -ge $h - 1) }))
+        foreach ($corner in $corners) {
+            $dx = $corner[1]; $dy = $corner[2]
+            $mark = Get-LogMark
+            $edge = Pan-Until { Drag-Middle $script:cx $script:cy $dx $dy } $corner[3] $mark
+            Check (($null -ne $edge) -and (& $corner[3] $edge) -and (Test-CropSize $edge 2.0 $w $h)) "$($label) : coin $($corner[0]) atteint à 200 %, sans bande ($(Format-Crop $edge))"
+        }
+        $mark = Get-LogMark
+        Send-Key 'z'
+        Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) "$($label) : retour à 100 %"
+    }
+
+    # ----- 8 quater. Premier plan : un clic sur la vidéo ramène Ultimate Player devant une autre fenêtre -----
+    Update-View
+    $mainHandle = [IntPtr] (Get-MainWindow).Current.NativeWindowHandle
+    $other = New-Object System.Windows.Forms.Form
+    $other.Text = 'Autre fenêtre'
+    $other.StartPosition = 'Manual'
+    $other.Bounds = New-Object System.Drawing.Rectangle($script:vx, $script:vy, [int]($script:vw / 2), $script:vh)
+    $other.BackColor = [System.Drawing.Color]::DarkSlateGray
+    try {
+        $other.Show(); $other.Activate(); [void] [UiTestInput]::SetForegroundWindow($other.Handle)
+        for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+        $leftX = [int]($script:vx + $script:vw / 4)
+        Check ([UiTestInput]::ProcessAt($leftX, $script:cy) -eq $PID) 'Premier plan : une autre fenêtre est devant Ultimate Player'
+        Click-Left ([int]($script:vx + $script:vw * 0.8)) $script:cy
+        for ($i = 0; $i -lt 16; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+        Check ([UiTestInput]::GetForegroundWindow() -eq $mainHandle) 'Premier plan : un clic sur la vidéo active Ultimate Player'
+        Check ([UiTestInput]::ProcessAt($leftX, $script:cy) -eq $script:app.Id) 'Premier plan : Ultimate Player repasse devant l''autre fenêtre'
+        Check ((([UiTestInput]::GetWindowLong($mainHandle, -20)) -band 0x8) -eq 0) 'Premier plan : sans « toujours au premier plan »'
+        $other.Activate(); [void] [UiTestInput]::SetForegroundWindow($other.Handle)
+        for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+        Check ([UiTestInput]::ProcessAt($leftX, $script:cy) -eq $PID) 'Premier plan : une autre fenêtre peut de nouveau passer devant'
+        Save-Shot '22-premier-plan.png'
+    }
+    finally { $other.Close(); $other.Dispose() }
+    Start-Sleep -Milliseconds 400
+    if (-not (Test-Playing)) { Send-Key ' '; Start-Sleep -Milliseconds 400 } # le clic d'activation a aussi mis en pause
 
     # ----- 9. Décodage réel des conteneurs vidéo -----
     foreach ($extension in $formatFiles.Keys) {

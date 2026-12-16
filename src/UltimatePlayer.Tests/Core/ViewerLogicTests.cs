@@ -179,10 +179,23 @@ public class ShortcutTests
     }
 
     [Fact]
-    public void Ctrl_et_Alt_sont_laisses_au_systeme()
+    public void Ctrl_et_Alt_sont_laisses_au_systeme_sauf_Alt_fleches_pour_l_image_par_image()
     {
         Assert.Equal(PlayerCommand.None, ShortcutResolver.Resolve(ShortcutKey.F, false, true, false, ShortcutContext.Media, false));
-        Assert.Equal(PlayerCommand.None, ShortcutResolver.Resolve(ShortcutKey.Right, false, false, true, ShortcutContext.Media, false));
+        Assert.Equal(PlayerCommand.None, ShortcutResolver.Resolve(ShortcutKey.F, false, false, true, ShortcutContext.Media, false));
+        Assert.Equal(PlayerCommand.None, ShortcutResolver.Resolve(ShortcutKey.Space, false, false, true, ShortcutContext.Media, false));
+
+        // Image par image : Alt+→ / Alt+← (vidéo), y compris pendant le Cut.
+        Assert.Equal(PlayerCommand.FrameForward, ShortcutResolver.Resolve(ShortcutKey.Right, false, false, true, ShortcutContext.Media, false));
+        Assert.Equal(PlayerCommand.FrameBackward, ShortcutResolver.Resolve(ShortcutKey.Left, false, false, true, ShortcutContext.Media, false));
+        Assert.Equal(PlayerCommand.FrameForward, ShortcutResolver.Resolve(ShortcutKey.Right, false, false, true, ShortcutContext.Media, cutMode: true));
+
+        // Pas sur une photo, ni avec Ctrl ou Maj en plus ; les flèches seules gardent leur rôle.
+        Assert.Equal(PlayerCommand.None, ShortcutResolver.Resolve(ShortcutKey.Right, false, false, true, ShortcutContext.Photo, false));
+        Assert.Equal(PlayerCommand.None, ShortcutResolver.Resolve(ShortcutKey.Right, false, true, true, ShortcutContext.Media, false));
+        Assert.Equal(PlayerCommand.None, ShortcutResolver.Resolve(ShortcutKey.Right, true, false, true, ShortcutContext.Media, false));
+        Assert.Equal(PlayerCommand.NextFile, ShortcutResolver.Resolve(ShortcutKey.Right, false, false, false, ShortcutContext.Media, false));
+        Assert.Equal(PlayerCommand.SeekForward, ShortcutResolver.Resolve(ShortcutKey.Right, true, false, false, ShortcutContext.Media, false));
     }
 
     [Fact]

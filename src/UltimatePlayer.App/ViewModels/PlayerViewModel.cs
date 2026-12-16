@@ -87,6 +87,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         _decoding = s.Decoding;
         _preciseEncoder = s.PreciseEncoder;
         _showSeekButtons = s.ShowSeekButtons;
+        _fitWindowToVideo = s.FitWindowToVideo;
         _showNavigationButtons = s.ShowNavigationButtons;
         _persistentSpeedBadge = s.PersistentSpeedBadge;
         _hideDelaySeconds = s.ControlsHideDelaySeconds;
@@ -210,7 +211,11 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     private bool _canSeek;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VolumePercentText))]
     private int _volume;
+
+    /// <summary>Volume affiché à côté de la barre : « 80 % ».</summary>
+    public string VolumePercentText => $"{Volume} %";
 
     [ObservableProperty]
     private bool _isMuted;
@@ -914,6 +919,26 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     [RelayCommand]
     private void SeekBackward() => SeekBy(-SeekStep);
 
+    /// <summary>
+    /// Image par image (Alt+→ / Alt+←), vidéo seulement : la lecture se met en pause et chaque appui avance ou recule
+    /// d'une image ; elle ne reprend qu'à la demande (Espace, clic).
+    /// </summary>
+    private void StepFrame(bool forward)
+    {
+        if (!IsVideoMode || HasError || !_engine.HasVideo)
+        {
+            return;
+        }
+
+        _hold.Cancel();
+        _engine.StepFrame(forward);
+        ShowToast(forward ? "Image par image · suivante" : "Image par image · précédente", 1.0);
+    }
+
+    /// <summary>Bouton « +30 s » de la barre (Maj+→ garde son pas de 10 s).</summary>
+    [RelayCommand]
+    private void SkipForward30() => SeekBy(TimeSpan.FromSeconds(30));
+
     private void SeekBy(TimeSpan delta)
     {
         if (!IsMediaMode || !CanSeek)
@@ -1282,6 +1307,12 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     [ObservableProperty]
     private bool _autoPlayNext;
+
+    /// <summary>Fenêtre adaptée à la forme des vidéos horizontales (réglage enregistré).</summary>
+    [ObservableProperty]
+    private bool _fitWindowToVideo;
+
+    partial void OnFitWindowToVideoChanged(bool value) => _settings.Update(s => s.FitWindowToVideo = value);
 
     [ObservableProperty]
     private bool _loopFolder;

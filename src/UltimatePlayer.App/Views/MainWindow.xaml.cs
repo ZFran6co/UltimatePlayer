@@ -44,6 +44,7 @@ public partial class MainWindow : Window
         };
         _vm.FullscreenToggleRequested += (_, _) => ToggleFullscreen();
         _vm.MinimizeRequested += (_, _) => WindowState = WindowState.Minimized;
+        _vm.VideoShapeKnown += (_, aspect) => Dispatcher.BeginInvoke(() => FitWindowToVideo(aspect));
         _vm.CloseRequested += (_, _) => Close();
 
         SourceInitialized += OnSourceInitialized;
@@ -75,6 +76,19 @@ public partial class MainWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            source.AddHook((IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+            {
+                if (Win32.IsKeyboardMenuRequest(msg, wParam, lParam))
+                {
+                    handled = true; // Voir Win32.IsKeyboardMenuRequest (image par image avec Alt+flèches).
+                }
+
+                return IntPtr.Zero;
+            });
+        }
+
         ThemeManager.ApplyTitleBar(this);
         _vm.SetDpiScale(VisualTreeHelper.GetDpi(this).DpiScaleX);
     }
@@ -188,6 +202,44 @@ public partial class MainWindow : Window
 
         _vm.IsFullscreen = _fullscreen;
         Dispatcher.BeginInvoke(AlignOverlay);
+    }
+
+    /// <summary>
+    /// Fenêtre ni agrandie ni en plein écran, vidéo horizontale : la hauteur de la fenêtre suit la forme de la vidéo, à
+    /// largeur constante, pour que l'image occupe toute la largeur sans bandes noires sur les côtés (avec une barre de
+    /// titre classique, une fenêtre de 1280×720 laisse une zone vidéo d'environ 1264×681, plus large que du 16:9).
+    /// Une vidéo verticale ne change pas la fenêtre (bandes latérales normales) ; l'image n'est jamais étirée ni rognée.
+    /// </summary>
+    private void FitWindowToVideo(double aspect)
+    {
+        if (!_vm.FitWindowToVideo || _fullscreen || WindowState != WindowState.Normal || aspect < 1.0
+            || Root.ActualWidth <= 0 || Root.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        var delta = Math.Round(Root.ActualWidth / aspect) - Root.ActualHeight;
+        if (Math.Abs(delta) < 2)
+        {
+            return;
+        }
+
+        var height = Math.Max(MinHeight, ActualHeight + delta);
+        var top = Top;
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle != IntPtr.Zero && Win32.WorkArea(handle) is { } work && PresentationSource.FromVisual(this)?.CompositionTarget is { } target)
+        {
+            var area = new Rect(target.TransformFromDevice.Transform(new Point(work.Left, work.Top)), target.TransformFromDevice.Transform(new Point(work.Right, work.Bottom)));
+            height = Math.Min(height, area.Height);
+            if (top + height > area.Bottom)
+            {
+                top = Math.Max(area.Top, area.Bottom - height);
+            }
+        }
+
+        Top = top;
+        Height = height;
+        _vm.PerfMilestone(FormattableString.Invariant($"fenêtre adaptée à la vidéo (zone vidéo {Root.ActualWidth:0}x{Root.ActualHeight + (height - ActualHeight):0})"));
     }
 
     internal void OpenDropped(DragEventArgs e)

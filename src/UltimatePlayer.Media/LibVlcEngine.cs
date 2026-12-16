@@ -77,6 +77,12 @@ public sealed class LibVlcEngine : IMediaEngine
 
     public TimeSpan Position { get; private set; }
 
+    /// <summary>Image par image : position de l'image affichée (thread du moteur), NaN hors de ce mode.</summary>
+    private double _stepMs = double.NaN;
+
+    /// <summary>Durée d'une image de la vidéo courante, en millisecondes (30 images/s tant qu'elle n'est pas connue).</summary>
+    private double _frameMs = 1000.0 / 30;
+
     public TimeSpan Duration { get; private set; }
 
     public bool HasVideo { get; private set; }
@@ -215,6 +221,8 @@ public sealed class LibVlcEngine : IMediaEngine
             }
 
             _vlcLogLines = 0;
+            _stepMs = double.NaN;
+            _frameMs = 1000.0 / 30;
             var media = new VlcMedia(_libVlc, path, FromType.FromPath);
             if (options.SoftwareDecoding)
             {
@@ -347,6 +355,7 @@ public sealed class LibVlcEngine : IMediaEngine
                 return;
             }
 
+            _stepMs = double.NaN; // Fin de l'image par image.
             if (restart)
             {
                 _player.Stop();
@@ -360,6 +369,55 @@ public sealed class LibVlcEngine : IMediaEngine
     }
 
     public void Pause() => Enqueue(() => _player?.SetPause(true));
+
+    /// <summary>
+    /// Image suivante : commande « image suivante » de LibVLC, exacte (une image décodée de plus). Image précédente :
+    /// LibVLC 3 n'en a pas ; recherche précise (décodage depuis l'image clé précédente) d'une demi-image avant l'image
+    /// voulue, ce qui affiche la première image dont l'horodatage la suit, c'est-à-dire l'image voulue. La position de
+    /// départ est celle que rapporte LibVLC, puis elle est tenue à jour image par image.
+    /// </summary>
+    public void StepFrame(bool forward)
+    {
+        var generation = Volatile.Read(ref _generation);
+        var start = Position;
+        Enqueue(() =>
+        {
+            if (_player is null || generation != Volatile.Read(ref _generation) || !HasVideo)
+            {
+                return;
+            }
+
+            var frame = _frameMs;
+            if (double.IsNaN(_stepMs))
+            {
+                _stepMs = Math.Max(0, start.TotalMilliseconds);
+            }
+
+            if (_player.IsPlaying)
+            {
+                _player.SetPause(true);
+            }
+
+            if (forward)
+            {
+                _player.NextFrame();
+                _stepMs += frame;
+            }
+            else if (_player.IsSeekable)
+            {
+                _stepMs = Math.Max(0, _stepMs - frame);
+                _player.Time = (long)Math.Max(0, Math.Round(_stepMs - (frame / 2)));
+            }
+
+            var shown = _stepMs;
+            TimingLog(FormattableString.Invariant($"image {(forward ? "suivante" : "précédente")} ({shown:0} ms, image de {frame:0.##} ms)"));
+            Post(generation, () =>
+            {
+                Position = TimeSpan.FromMilliseconds(shown);
+                PositionChanged?.Invoke(this, EventArgs.Empty);
+            });
+        });
+    }
 
     public void Stop()
     {
@@ -416,6 +474,7 @@ public sealed class LibVlcEngine : IMediaEngine
         Enqueue(() =>
         {
             var latest = Interlocked.Exchange(ref _pendingSeekMs, -1);
+            _stepMs = double.NaN;
             if (latest >= 0 && _player is not null && _player.IsSeekable)
             {
                 _player.Time = latest;
@@ -486,6 +545,7 @@ public sealed class LibVlcEngine : IMediaEngine
             if (_player is not null)
             {
                 _player.Volume = clamped;
+                TimingLog($"volume {clamped} %");
             }
         });
     }
@@ -610,24 +670,44 @@ public sealed class LibVlcEngine : IMediaEngine
         }
 
         int sarNum = 1, sarDen = 1;
+        var orientation = Core.Playback.VideoOrientation.TopLeft;
         try
         {
             foreach (var track in _media?.Tracks ?? [])
             {
-                if (track.TrackType == TrackType.Video && track.Data.Video.SarNum > 0 && track.Data.Video.SarDen > 0)
+                if (track.TrackType != TrackType.Video)
+                {
+                    continue;
+                }
+
+                if (track.Data.Video.SarNum > 0 && track.Data.Video.SarDen > 0)
                 {
                     sarNum = (int)track.Data.Video.SarNum;
                     sarDen = (int)track.Data.Video.SarDen;
-                    break;
                 }
+
+                if (track.Data.Video.FrameRateNum > 0 && track.Data.Video.FrameRateDen > 0)
+                {
+                    // Durée d'une image (cadence moyenne du fichier), bornée à des valeurs plausibles.
+                    _frameMs = Math.Clamp(1000.0 * track.Data.Video.FrameRateDen / track.Data.Video.FrameRateNum, 1000.0 / 240, 200);
+                }
+
+                // Mêmes noms (EXIF) des deux côtés.
+                if (!Enum.TryParse(track.Data.Video.Orientation.ToString(), out orientation))
+                {
+                    orientation = Core.Playback.VideoOrientation.TopLeft;
+                }
+
+                break;
             }
         }
         catch (Exception ex) when (ex is VLCException or InvalidOperationException)
         {
-            // Pixels carrés par défaut.
+            // Pixels carrés et orientation normale par défaut.
         }
 
-        return new VideoGeometry((int)width, (int)height, sarNum, sarDen);
+        TimingLog($"image {width}x{height}, pixels {sarNum}:{sarDen}, orientation {orientation}");
+        return new VideoGeometry((int)width, (int)height, sarNum, sarDen, orientation);
     }
 
     /// <summary>Étape interne d'une ouverture, avec le temps écoulé depuis la demande faite à LibVLC.</summary>

@@ -151,6 +151,41 @@
     <Setter Property="Padding" Value="10,0" />
   </Style>
 
+  <!-- Lecture / Pause : bouton central de la barre, rond et plus grand que les autres. -->
+  <Style x:Key="PlayButton" TargetType="ButtonBase">
+    <Setter Property="Foreground" Value="{StaticResource Brush.OnVideo}" />
+    <Setter Property="Background" Value="#26FFFFFF" />
+    <Setter Property="BorderBrush" Value="#73FFFFFF" />
+    <Setter Property="FontFamily" Value="{StaticResource Font.Icons}" />
+    <Setter Property="FontSize" Value="20" />
+    <Setter Property="Width" Value="50" />
+    <Setter Property="Height" Value="50" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="ToolTipService.InitialShowDelay" Value="600" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ButtonBase">
+          <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" CornerRadius="25">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="#40FFFFFF" />
+              <Setter TargetName="Root" Property="BorderBrush" Value="White" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Root" Property="Background" Value="#59FFFFFF" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.35" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- Boutons de la barre de fenêtre en plein écran (réduire, restaurer, fermer), comme ceux de Windows. -->
   <Style x:Key="CaptionButton" TargetType="ButtonBase">
     <Setter Property="Foreground" Value="{StaticResource Brush.OnVideo}" />

@@ -222,6 +222,142 @@ public class VideoZoomTests
         Assert.Equal(288, crop.Height);
     }
 
+    [Theory]
+    [InlineData(VideoOrientation.RightTop)]
+    [InlineData(VideoOrientation.LeftBottom)]
+    public void Video_de_telephone_enregistree_couchee_zoom_dans_l_image_redressee(VideoOrientation orientation)
+    {
+        // 1920×1080 enregistrée couchée, affichée en 1080×1920 (portrait) dans une zone paysage de 1600×900.
+        var zoom = new VideoZoom();
+        zoom.SetViewport(1600, 900);
+        zoom.SetVideo(1920, 1080, orientation: orientation);
+        Assert.Equal(1080.0 / 1920, zoom.DisplayAspect, 6);
+        var rect = zoom.DisplayRect();
+        Assert.Equal(900, rect.Height, 3);
+        Assert.Equal(506.25, rect.Width, 3);
+
+        // 150 % au centre : l'image affichée (759×1350) déborde seulement en hauteur.
+        zoom.ZoomAt(800, 450, 1.5);
+        var crop = zoom.Crop()!.Value;
+
+        // Les deux tiers centraux de la hauteur affichée = les deux tiers centraux de la largeur enregistrée ;
+        // toute la largeur affichée = toute la hauteur enregistrée. Une fois redressé, le recadrage (1080×1280)
+        // a exactement la forme de l'image visible (759×900) : ni bande étroite, ni déformation.
+        Assert.Equal(1280, crop.Width);
+        Assert.Equal(1080, crop.Height);
+        Assert.Equal(320, crop.X);
+        Assert.Equal(0, crop.Y);
+        Assert.Equal(759.375 / 900, (double)crop.Height / crop.Width, 2);
+    }
+
+    [Fact]
+    public void Video_tournee_le_haut_de_l_image_affichee_correspond_au_bon_cote_de_l_image_enregistree()
+    {
+        // RightTop : la première colonne enregistrée est en haut de l'affichage, la première ligne à droite.
+        var crop = ZoomTopLeftCorner(VideoOrientation.RightTop); // affichée 900×1600
+        Assert.Equal(0, crop.X);                      // haut affiché → gauche enregistrée
+        Assert.Equal(900, crop.Y + crop.Height);      // gauche affichée → bas enregistré
+
+        crop = ZoomTopLeftCorner(VideoOrientation.LeftBottom);
+        Assert.Equal(1600, crop.X + crop.Width);      // haut affiché → droite enregistrée
+        Assert.Equal(0, crop.Y);                      // gauche affichée → haut enregistré
+
+        static CropRect ZoomTopLeftCorner(VideoOrientation orientation)
+        {
+            var zoom = new VideoZoom();
+            zoom.SetViewport(1000, 1000);
+            zoom.SetVideo(1600, 900, orientation: orientation);
+            var image = zoom.ImageRect();
+            Assert.True(zoom.ZoomAt(image.X, image.Y, 3.0)); // coin haut gauche de l'image affichée
+            return zoom.Crop()!.Value;
+        }
+    }
+
+    [Theory]
+    [InlineData(VideoOrientation.TopLeft)]
+    [InlineData(VideoOrientation.TopRight)]
+    [InlineData(VideoOrientation.BottomRight)]
+    [InlineData(VideoOrientation.BottomLeft)]
+    [InlineData(VideoOrientation.LeftTop)]
+    [InlineData(VideoOrientation.RightTop)]
+    [InlineData(VideoOrientation.RightBottom)]
+    [InlineData(VideoOrientation.LeftBottom)]
+    public void Correspondance_image_affichee_image_enregistree_conforme_aux_noms_EXIF(VideoOrientation orientation)
+    {
+        // Nom EXIF : position de la première ligne (y = 0) puis de la première colonne (x = 0) dans l'image affichée.
+        var name = orientation.ToString();
+        var rowSide = name[..(name.IndexOfAny(['L', 'R', 'T', 'B'], 1))];
+        var columnSide = name[rowSide.Length..];
+        foreach (var (u, v) in new[] { (0.1, 0.2), (0.7, 0.4), (0.5, 0.9) })
+        {
+            var (x, y) = VideoZoom.StoredPoint(u, v, orientation);
+            Assert.Equal(DistanceFrom(rowSide, u, v), y, 9);
+            Assert.Equal(DistanceFrom(columnSide, u, v), x, 9);
+        }
+
+        static double DistanceFrom(string side, double u, double v) => side switch
+        {
+            "Top" => v,
+            "Bottom" => 1 - v,
+            "Left" => u,
+            _ => 1 - u,
+        };
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, VideoOrientation.TopLeft)]   // 16:9
+    [InlineData(2560, 1080, VideoOrientation.TopLeft)]   // 21:9
+    [InlineData(1440, 1080, VideoOrientation.TopLeft)]   // 4:3
+    [InlineData(1080, 1920, VideoOrientation.TopLeft)]   // verticale
+    [InlineData(1920, 1080, VideoOrientation.RightTop)]  // téléphone, enregistrée couchée
+    [InlineData(1280, 720, VideoOrientation.LeftBottom)]
+    public void Tous_les_ratios_quatre_coins_jamais_de_bande_parasite_ni_de_deformation(int width, int height, VideoOrientation orientation)
+    {
+        foreach (var (viewportWidth, viewportHeight) in new[] { (1600.0, 900.0), (1280.0, 1024.0), (1028.0, 681.0) })
+        {
+            foreach (var level in new[] { 1.25, 1.5, 2.0, 3.0 })
+            {
+                foreach (var (dx, dy) in new[] { (-1e5, -1e5), (1e5, -1e5), (-1e5, 1e5), (1e5, 1e5), (0.0, 0.0) })
+                {
+                    var zoom = new VideoZoom();
+                    zoom.SetViewport(viewportWidth, viewportHeight);
+                    zoom.SetVideo(width, height, orientation: orientation);
+                    zoom.ZoomAt(viewportWidth / 2, viewportHeight / 2, level);
+                    zoom.PanBy(dx, dy); // jusqu'à un coin (ou nulle part)
+
+                    var image = zoom.ImageRect();
+                    var region = zoom.Visible();
+
+                    // Partie de la zone réellement couverte par l'image.
+                    var shownWidth = Math.Min(image.X + image.Width, viewportWidth) - Math.Max(image.X, 0);
+                    var shownHeight = Math.Min(image.Y + image.Height, viewportHeight) - Math.Max(image.Y, 0);
+
+                    // Dans chaque sens, l'image remplit la zone dès qu'elle est plus grande qu'elle (pas de bande parasite),
+                    // sinon elle est entière et centrée (bande normale, due au ratio).
+                    Assert.Equal(Math.Min(image.Width, viewportWidth), shownWidth, 6);
+                    Assert.Equal(Math.Min(image.Height, viewportHeight), shownHeight, 6);
+
+                    // La partie visible ne sort jamais de l'image et garde la taille attendue (pas de bande étroite).
+                    Assert.InRange(region.Left, 0, 1);
+                    Assert.InRange(region.Right, 0, 1);
+                    Assert.Equal(shownWidth / image.Width, region.Width, 6);
+                    Assert.Equal(shownHeight / image.Height, region.Height, 6);
+
+                    // Le recadrage, une fois redressé, a la forme de ce qui est affiché (aucune déformation), au pixel près.
+                    var crop = zoom.Crop()!.Value;
+                    var swap = VideoZoom.SwapsAxes(orientation);
+                    var cropShownWidth = swap ? crop.Height : crop.Width;
+                    var cropShownHeight = swap ? crop.Width : crop.Height;
+                    var expected = shownWidth / shownHeight;
+                    var tolerance = expected * ((2.0 / cropShownWidth) + (2.0 / cropShownHeight));
+                    Assert.InRange((double)cropShownWidth / cropShownHeight, expected - tolerance, expected + tolerance);
+                    Assert.InRange(crop.X, 0, width - crop.Width);
+                    Assert.InRange(crop.Y, 0, height - crop.Height);
+                }
+            }
+        }
+    }
+
     [Fact]
     public void Sans_taille_de_video_connue_le_zoom_est_inactif()
     {

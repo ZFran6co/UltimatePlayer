@@ -78,6 +78,9 @@ public partial class PlayerViewModel
     [ObservableProperty]
     private string _miniMapZoomText = "100 %";
 
+    /// <summary>Forme (largeur / hauteur) de l'image affichée de la vidéo qui vient de s'ouvrir.</summary>
+    public event EventHandler<double>? VideoShapeKnown;
+
     /// <summary>Le zoom est possible : vidéo affichée (taille connue), sans erreur.</summary>
     public bool CanZoomVideo => IsVideoMode && !HasError && _videoZoom.HasVideo;
 
@@ -88,7 +91,7 @@ public partial class PlayerViewModel
     {
         if (_engine.VideoGeometry is { } geometry)
         {
-            _videoZoom.SetVideo(geometry.Width, geometry.Height, geometry.SarNum, geometry.SarDen);
+            _videoZoom.SetVideo(geometry.Width, geometry.Height, geometry.SarNum, geometry.SarDen, geometry.Orientation);
             var aspect = _videoZoom.DisplayAspect > 0 ? _videoZoom.DisplayAspect : 16.0 / 9;
             var width = MiniMapMaxWidth;
             var height = width / aspect;
@@ -101,6 +104,10 @@ public partial class PlayerViewModel
             MiniMapWidth = Math.Round(width);
             MiniMapHeight = Math.Round(height);
             OnPropertyChanged(nameof(CanZoomVideo));
+            if (IsVideoMode && _videoZoom.DisplayAspect > 0)
+            {
+                VideoShapeKnown?.Invoke(this, _videoZoom.DisplayAspect);
+            }
         }
     }
 
@@ -228,7 +235,7 @@ public partial class PlayerViewModel
             bitmap.UriSource = new Uri(path);
             bitmap.EndInit();
             bitmap.Freeze();
-            MiniMapSource = bitmap;
+            MiniMapSource = OrientThumbnail(bitmap);
             _perf.Record($"miniature du zoom {bitmap.PixelWidth}x{bitmap.PixelHeight}", stopwatch.Elapsed);
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or UriFormatException or InvalidOperationException)
@@ -246,6 +253,31 @@ public partial class PlayerViewModel
                 // Fichier temporaire : sans conséquence.
             }
         }
+    }
+
+    /// <summary>
+    /// Miniature d'une vidéo tournée : si elle a la forme de l'image enregistrée (couchée) et non celle de l'image affichée,
+    /// elle est redressée comme l'affichage, pour que la mini-carte corresponde à ce qu'on voit.
+    /// </summary>
+    private BitmapSource OrientThumbnail(BitmapSource bitmap)
+    {
+        if (!VideoZoom.SwapsAxes(_videoZoom.Orientation) || bitmap.PixelWidth == bitmap.PixelHeight)
+        {
+            return bitmap;
+        }
+
+        var thumbnailLandscape = bitmap.PixelWidth > bitmap.PixelHeight;
+        var shownLandscape = _videoZoom.DisplayAspect > 1;
+        if (thumbnailLandscape == shownLandscape)
+        {
+            return bitmap; // Déjà redressée par le moteur.
+        }
+
+        // RightTop : quart de tour dans le sens des aiguilles d'une montre ; LeftBottom : dans l'autre sens.
+        var angle = _videoZoom.Orientation is VideoOrientation.RightTop or VideoOrientation.LeftTop ? 90 : 270;
+        var rotated = new TransformedBitmap(bitmap, new RotateTransform(angle));
+        rotated.Freeze();
+        return rotated;
     }
 
     /// <summary>Retour à 100 % (touche Z, Échap). Vrai si la vidéo était zoomée.</summary>

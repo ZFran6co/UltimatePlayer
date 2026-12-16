@@ -10,6 +10,38 @@ public readonly record struct CropRect(int X, int Y, int Width, int Height)
 /// <summary>Rectangle en unités d'interface.</summary>
 public readonly record struct ViewRect(double X, double Y, double Width, double Height);
 
+/// <summary>
+/// Orientation de l'image enregistrée, avec les noms d'EXIF (repris par LibVLC) : où se trouvent sa première ligne et sa
+/// première colonne dans l'image affichée. Les vidéos de téléphone sont souvent enregistrées couchées
+/// (<see cref="RightTop"/> ou <see cref="LeftBottom"/>) et affichées tournées.
+/// </summary>
+public enum VideoOrientation
+{
+    /// <summary>Normale.</summary>
+    TopLeft,
+
+    /// <summary>Miroir horizontal.</summary>
+    TopRight,
+
+    /// <summary>Tournée de 180°.</summary>
+    BottomRight,
+
+    /// <summary>Miroir vertical.</summary>
+    BottomLeft,
+
+    /// <summary>Transposée (lignes et colonnes échangées).</summary>
+    LeftTop,
+
+    /// <summary>Enregistrée couchée : affichée tournée d'un quart de tour dans le sens des aiguilles d'une montre.</summary>
+    RightTop,
+
+    /// <summary>Transposée puis tournée de 180°.</summary>
+    RightBottom,
+
+    /// <summary>Enregistrée couchée : affichée tournée d'un quart de tour dans le sens inverse des aiguilles d'une montre.</summary>
+    LeftBottom,
+}
+
 /// <summary>Partie visible de l'image, en fractions de sa largeur et de sa hauteur (0 à 1), pour la mini-carte.</summary>
 public readonly record struct VisibleRegion(double Left, double Top, double Right, double Bottom)
 {
@@ -48,6 +80,7 @@ public sealed class VideoZoom
 
     private int _videoWidth;
     private int _videoHeight;
+    private VideoOrientation _orientation;
     private double _displayAspect;
     private double _viewportWidth;
     private double _viewportHeight;
@@ -62,19 +95,32 @@ public sealed class VideoZoom
     /// <summary>Vrai quand la taille de la vidéo est connue (le zoom est alors possible).</summary>
     public bool HasVideo => _videoWidth > 0 && _videoHeight > 0;
 
-    /// <summary>Proportions de l'image affichée (largeur / hauteur, pixels non carrés compris).</summary>
+    /// <summary>Proportions de l'image affichée (largeur / hauteur, pixels non carrés et orientation compris).</summary>
     public double DisplayAspect => _displayAspect;
+
+    /// <summary>Orientation de l'image enregistrée (l'affichage la redresse).</summary>
+    public VideoOrientation Orientation => _orientation;
+
+    /// <summary>Vrai quand l'image affichée est la vidéo enregistrée tournée d'un quart de tour (largeur et hauteur échangées).</summary>
+    public static bool SwapsAxes(VideoOrientation orientation) =>
+        orientation is VideoOrientation.LeftTop or VideoOrientation.RightTop or VideoOrientation.RightBottom or VideoOrientation.LeftBottom;
 
     /// <summary>Texte de l'indicateur : « 150 % ».</summary>
     public string Percent => FormattableString.Invariant($"{Math.Round(Zoom * 100):0} %");
 
-    /// <summary>Taille de la vidéo en pixels et forme de ses pixels (SAR), connues à la première image.</summary>
-    public void SetVideo(int width, int height, int sarNum = 1, int sarDen = 1)
+    /// <summary>
+    /// Taille de la vidéo enregistrée en pixels, forme de ses pixels (SAR) et orientation, connues à la première image.
+    /// Tous les calculs se font ensuite dans l'image telle qu'elle est affichée (redressée) ; seul le recadrage
+    /// (<see cref="Crop"/>) est ramené aux pixels de la vidéo enregistrée, ceux qu'attend le moteur.
+    /// </summary>
+    public void SetVideo(int width, int height, int sarNum = 1, int sarDen = 1, VideoOrientation orientation = VideoOrientation.TopLeft)
     {
         _videoWidth = Math.Max(0, width);
         _videoHeight = Math.Max(0, height);
+        _orientation = orientation;
         var sar = sarNum > 0 && sarDen > 0 ? (double)sarNum / sarDen : 1.0;
-        _displayAspect = _videoHeight > 0 ? _videoWidth * sar / _videoHeight : 0;
+        var storedAspect = _videoHeight > 0 ? _videoWidth * sar / _videoHeight : 0;
+        _displayAspect = storedAspect > 0 && SwapsAxes(orientation) ? 1 / storedAspect : storedAspect;
         var fit = DisplayRect();
         _imageX = fit.X;
         _imageY = fit.Y;
@@ -119,6 +165,7 @@ public sealed class VideoZoom
     {
         _videoWidth = 0;
         _videoHeight = 0;
+        _orientation = VideoOrientation.TopLeft;
         _displayAspect = 0;
         Reset();
     }
@@ -260,7 +307,10 @@ public sealed class VideoZoom
         return ((region.Left + region.Right) / 2, (region.Top + region.Bottom) / 2);
     }
 
-    /// <summary>Recadrage à demander au moteur ; null à 100 % (image entière, aucun recadrage).</summary>
+    /// <summary>
+    /// Recadrage à demander au moteur, en pixels de la vidéo enregistrée ; null à 100 % (image entière, aucun recadrage).
+    /// Pour une vidéo tournée, la partie visible (calculée dans l'image affichée) est ramenée dans l'image enregistrée.
+    /// </summary>
     public CropRect? Crop()
     {
         if (!IsZoomed || !HasVideo)
@@ -268,7 +318,7 @@ public sealed class VideoZoom
             return null;
         }
 
-        var region = Visible();
+        var region = StoredRegion(Visible(), _orientation);
         var left = (int)Math.Floor((region.Left * _videoWidth) + 1e-6);
         var top = (int)Math.Floor((region.Top * _videoHeight) + 1e-6);
         var right = (int)Math.Ceiling((region.Right * _videoWidth) - 1e-6);
@@ -279,6 +329,31 @@ public sealed class VideoZoom
         top = Math.Clamp(top, 0, _videoHeight - height);
         return new CropRect(left, top, width, height);
     }
+
+    /// <summary>
+    /// Partie de l'image enregistrée (fractions) qui correspond à une partie de l'image affichée. Correspondance
+    /// image enregistrée (x, y) → image affichée (u, v), d'après le nom EXIF de l'orientation (où vont la première ligne
+    /// et la première colonne) : par exemple <see cref="VideoOrientation.RightTop"/> : u = 1 − y, v = x.
+    /// </summary>
+    public static VisibleRegion StoredRegion(VisibleRegion shown, VideoOrientation orientation)
+    {
+        var (x1, y1) = StoredPoint(shown.Left, shown.Top, orientation);
+        var (x2, y2) = StoredPoint(shown.Right, shown.Bottom, orientation);
+        return new VisibleRegion(Math.Min(x1, x2), Math.Min(y1, y2), Math.Max(x1, x2), Math.Max(y1, y2));
+    }
+
+    /// <summary>Point de l'image enregistrée (x, y) affiché en (u, v) (fractions).</summary>
+    public static (double X, double Y) StoredPoint(double u, double v, VideoOrientation orientation) => orientation switch
+    {
+        VideoOrientation.TopRight => (1 - u, v),
+        VideoOrientation.BottomRight => (1 - u, 1 - v),
+        VideoOrientation.BottomLeft => (u, 1 - v),
+        VideoOrientation.LeftTop => (v, u),
+        VideoOrientation.RightTop => (v, 1 - u),
+        VideoOrientation.RightBottom => (1 - v, 1 - u),
+        VideoOrientation.LeftBottom => (1 - v, u),
+        _ => (u, v),
+    };
 
     /// <summary>Point de l'image (fractions) affiché en (x, y) de la zone d'affichage.</summary>
     private (double U, double V) ImagePointAt(double x, double y, bool clamp)

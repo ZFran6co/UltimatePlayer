@@ -34,6 +34,30 @@ public static class PlaybackSpeeds
     /// <summary>Libellé du bouton de vitesse de la barre de lecture : « x1 », « x1,5 », « x0,25 ».</summary>
     public static string FormatButton(double speed) => "x" + speed.ToString("0.##", French);
 
+    /// <summary>Famille d'une vitesse dans le menu : « Ralenti », « Vitesse normale » ou « Lecture accélérée ».</summary>
+    public static string Group(double speed) => IsNormal(speed) ? "Vitesse normale" : speed < Normal ? "Ralenti" : "Lecture accélérée";
+
+    /// <summary>Intitulé à afficher au-dessus de cette vitesse dans le menu (la première de sa famille), sinon null.</summary>
+    public static string? GroupHeader(double speed)
+    {
+        var index = -1;
+        for (var i = 0; i < All.Count; i++)
+        {
+            if (Math.Abs(All[i] - speed) < 1e-9)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        return index switch
+        {
+            < 0 => null,
+            0 => Group(speed),
+            _ => Group(All[index - 1]) == Group(speed) ? null : Group(speed),
+        };
+    }
+
     /// <summary>Ramène une valeur quelconque à la vitesse proposée la plus proche.</summary>
     public static double Normalize(double speed)
     {

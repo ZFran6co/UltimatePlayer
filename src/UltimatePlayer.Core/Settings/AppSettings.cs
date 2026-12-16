@@ -52,8 +52,13 @@ public sealed class AppSettings
 
     public PreciseEncoder PreciseEncoder { get; set; } = PreciseEncoder.Auto;
 
-    /// <summary>Boutons −10 s et +10 s affichés.</summary>
+    /// <summary>Boutons −10 s et +30 s affichés.</summary>
     public bool ShowSeekButtons { get; set; } = true;
+
+    /// <summary>
+    /// En mode fenêtré, la hauteur de la fenêtre suit la forme des vidéos horizontales (pas de bandes noires sur les côtés).
+    /// </summary>
+    public bool FitWindowToVideo { get; set; } = true;
 
     /// <summary>Boutons Précédent et Suivant affichés.</summary>
     public bool ShowNavigationButtons { get; set; } = true;

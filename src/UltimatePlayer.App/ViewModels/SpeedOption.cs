@@ -10,6 +10,11 @@ public sealed partial class SpeedOption(double value) : ObservableObject
 
     public string Label { get; } = PlaybackSpeeds.IsNormal(value) ? "Normale (1x)" : PlaybackSpeeds.Format(value);
 
+    /// <summary>« Ralenti », « Vitesse normale » ou « Lecture accélérée » au-dessus de la première vitesse de chaque famille.</summary>
+    public string? GroupHeader { get; } = PlaybackSpeeds.GroupHeader(value);
+
+    public bool HasGroupHeader => GroupHeader is not null;
+
     [ObservableProperty]
     private bool _isSelected;
 

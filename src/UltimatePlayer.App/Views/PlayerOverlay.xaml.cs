@@ -102,14 +102,33 @@ public partial class PlayerOverlay : Window
 
     /// <summary>
     /// Un clic n'active pas cette fenêtre (le clavier reste à la fenêtre principale et sa barre de titre reste active),
-    /// sauf sur un champ de saisie, qui a besoin du clavier.
+    /// sauf sur un champ de saisie, qui a besoin du clavier. Il active en revanche la fenêtre principale si elle ne
+    /// l'était pas : cliquer sur la vidéo ramène Ultimate Player au premier plan, comme n'importe quelle fenêtre Windows
+    /// (sans « toujours au premier plan »). Avant la v0.4, seul un clic sur la barre de titre le faisait.
     /// </summary>
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (Win32.IsKeyboardMenuRequest(msg, wParam, lParam))
+        {
+            handled = true;
+            return IntPtr.Zero;
+        }
+
         if (msg == Win32.WM_MOUSEACTIVATE)
         {
             handled = true;
-            return IsTextBoxUnderCursor() ? Win32.MA_ACTIVATE : Win32.MA_NOACTIVATE;
+            if (IsTextBoxUnderCursor())
+            {
+                return Win32.MA_ACTIVATE;
+            }
+
+            if (!_owner.IsActive)
+            {
+                // Après le traitement du message en cours (pas d'activation imbriquée).
+                Dispatcher.BeginInvoke(() => _owner.Activate());
+            }
+
+            return Win32.MA_NOACTIVATE;
         }
 
         return IntPtr.Zero;

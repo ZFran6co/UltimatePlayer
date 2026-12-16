@@ -29,6 +29,12 @@ public enum PlayerCommand
 
     /// <summary>Vidéo : retour du zoom à 100 %. Photo : ajustement à la fenêtre.</summary>
     ResetZoom,
+
+    /// <summary>Alt+→ : pause et image suivante.</summary>
+    FrameForward,
+
+    /// <summary>Alt+← : pause et image précédente.</summary>
+    FrameBackward,
 }
 
 /// <summary>Touches utiles au lecteur, indépendantes de WPF (la vue convertit ses touches).</summary>

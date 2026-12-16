@@ -9,13 +9,19 @@ public static class ShortcutResolver
     /// <summary>Commande associée à une touche.</summary>
     public static PlayerCommand Resolve(ShortcutKey key, bool shift, bool control, bool alt, ShortcutContext context, bool cutMode)
     {
+        var photo = context == ShortcutContext.Photo;
+        if (alt && !control && !shift && !photo && key is ShortcutKey.Left or ShortcutKey.Right)
+        {
+            // Image par image (vidéo) : Alt+→ / Alt+←.
+            return key == ShortcutKey.Right ? PlayerCommand.FrameForward : PlayerCommand.FrameBackward;
+        }
+
         if (control || alt)
         {
-            // Ctrl et Alt sont laissés au système (Alt+F4, Alt+Entrée…).
+            // Ctrl et les autres Alt+touche sont laissés au système (Alt+F4, Alt+Entrée…).
             return PlayerCommand.None;
         }
 
-        var photo = context == ShortcutContext.Photo;
         return key switch
         {
             ShortcutKey.Space => photo ? PlayerCommand.None : PlayerCommand.TogglePlayPause,

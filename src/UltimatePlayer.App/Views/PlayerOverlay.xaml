@@ -132,7 +132,7 @@
       <!-- Mini-carte du zoom : image entière et zone visible ; clic ou glissement pour se déplacer.
            Placée au-dessus de la barre du bas (136 unités avec la barre de progression) et à gauche de la flèche « suivant »,
            pour qu'aucun contrôle ne la recouvre. -->
-      <Border x:Name="MiniMap" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,84,148" Padding="6,6,6,4"
+      <Border x:Name="MiniMap" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,84,156" Padding="6,6,6,4"
               Background="#B3141416" CornerRadius="8"
               Visibility="{Binding IsVideoZoomed, Converter={StaticResource BoolToVisibility}}">
         <StackPanel>
@@ -284,73 +284,36 @@
             </StackPanel>
           </Border>
 
-          <!-- Barre de progression (vidéo et audio). -->
-          <controls:SeekBar Value="{Binding PositionSeconds}" Maximum="{Binding DurationSeconds}" SeekCommand="{Binding SeekToSecondsCommand}"
-                            Fill="{DynamicResource Brush.Accent}" IsEnabled="{Binding CanSeek}" Margin="4,0,4,2"
-                            Visibility="{Binding IsMediaMode, Converter={StaticResource BoolToVisibility}}" />
-
-          <Grid>
+          <!-- Barre de progression (vidéo et audio), temps écoulé à gauche et durée à droite. -->
+          <Grid Margin="4,0,4,2" Visibility="{Binding IsMediaMode, Converter={StaticResource BoolToVisibility}}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="{Binding ElapsedText}" Style="{StaticResource ControlBarText}" FontSize="12" MinWidth="44"
+                       VerticalAlignment="Bottom" Margin="4,0,10,1" AutomationProperties.AutomationId="ElapsedTime" />
+            <controls:SeekBar Grid.Column="1" Value="{Binding PositionSeconds}" Maximum="{Binding DurationSeconds}" SeekCommand="{Binding SeekToSecondsCommand}"
+                              Fill="{DynamicResource Brush.Accent}" IsEnabled="{Binding CanSeek}" />
+            <TextBlock Grid.Column="2" Text="{Binding DurationText}" Style="{StaticResource ControlBarText}" FontSize="12" MinWidth="44" TextAlignment="Right"
+                       Foreground="{StaticResource Brush.OnVideoSecondary}" VerticalAlignment="Bottom" Margin="10,0,4,1"
+                       AutomationProperties.AutomationId="DurationTime" />
+          </Grid>
 
-            <!-- Gauche : vitesse (menu des vitesses) et paramètres. -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-              <Button x:Name="SpeedButton" Content="{Binding SpeedButtonText}" Command="{Binding ToggleSpeedMenuCommand}" ToolTip="Vitesse de lecture"
-                      AutomationProperties.AutomationId="SpeedButton" AutomationProperties.Name="{Binding SpeedButtonText}"
-                      Visibility="{Binding IsMediaMode, Converter={StaticResource BoolToVisibility}}">
-                <Button.Style>
-                  <Style TargetType="Button" BasedOn="{StaticResource SpeedButton}">
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding IsSpeedBadgeVisible}" Value="True">
-                        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </Button.Style>
-              </Button>
-              <Button x:Name="QuickMenuButton" Style="{StaticResource IconButton}" Content="&#xE713;" Command="{Binding ToggleQuickMenuCommand}" ToolTip="Paramètres"
-                      AutomationProperties.AutomationId="QuickMenuButton" AutomationProperties.Name="Paramètres" />
-            </StackPanel>
+          <!-- Commandes : volume à gauche, lecture au centre, vitesse / paramètres / plein écran à droite.
+               Les deux côtés ont la même largeur : le groupe central reste exactement au milieu. -->
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
 
-            <!-- Centre : boutons de lecture (vidéo et audio). -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
-                        Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
-              <Button Style="{StaticResource IconButton}" Content="&#xE892;" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanGoPrevious}" ToolTip="Précédent (←)"
-                      Visibility="{Binding ShowNavigationButtons, Converter={StaticResource BoolToVisibility}}" />
-              <Button Style="{StaticResource IconButton}" Command="{Binding SeekBackwardCommand}" IsEnabled="{Binding CanSeek}" ToolTip="Reculer de 10 s (Maj+←)"
-                      Visibility="{Binding ShowSeekButtons, Converter={StaticResource BoolToVisibility}}">
-                <Grid>
-                  <TextBlock Text="&#xE7A7;" Style="{StaticResource Text.Glyph}" FontSize="20" />
-                  <TextBlock Text="10" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,3,0,0" />
-                </Grid>
-              </Button>
-              <Button Command="{Binding TogglePlayPauseCommand}" ToolTip="Lecture / Pause (Espace)" IsEnabled="{Binding IsMediaMode}">
-                <Button.Style>
-                  <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
-                    <Setter Property="Content" Value="&#xE768;" />
-                    <Setter Property="FontSize" Value="22" />
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding IsPlaying}" Value="True">
-                        <Setter Property="Content" Value="&#xE769;" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </Button.Style>
-              </Button>
-              <Button Style="{StaticResource IconButton}" Command="{Binding SeekForwardCommand}" IsEnabled="{Binding CanSeek}" ToolTip="Avancer de 10 s (Maj+→)"
-                      Visibility="{Binding ShowSeekButtons, Converter={StaticResource BoolToVisibility}}">
-                <Grid>
-                  <TextBlock Text="&#xE7A6;" Style="{StaticResource Text.Glyph}" FontSize="20" />
-                  <TextBlock Text="10" FontSize="8" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,3,0,0" />
-                </Grid>
-              </Button>
-              <Button Style="{StaticResource IconButton}" Content="&#xE893;" Command="{Binding NextCommand}" IsEnabled="{Binding CanGoNext}" ToolTip="Suivant (→)"
-                      Visibility="{Binding ShowNavigationButtons, Converter={StaticResource BoolToVisibility}}" />
-
-              <Button Command="{Binding ToggleMuteCommand}" ToolTip="Couper le son (M)" Margin="6,0,0,0">
+            <!-- Gauche : volume (icône = couper le son, barre 0 à 100 %, pourcentage). -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Visibility="{Binding IsMediaMode, Converter={StaticResource BoolToVisibility}}">
+              <Button Command="{Binding ToggleMuteCommand}" ToolTip="Couper le son (M)"
+                      AutomationProperties.AutomationId="MuteButton" AutomationProperties.Name="Couper le son">
                 <Button.Style>
                   <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
                     <Setter Property="Content" Value="&#xE995;" />
@@ -362,17 +325,67 @@
                   </Style>
                 </Button.Style>
               </Button>
-              <Slider Style="{StaticResource FlatSlider}" Width="96" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" VerticalAlignment="Center"
-                      SmallChange="5" LargeChange="10" ToolTip="Volume (↑ / ↓)" />
-              <TextBlock Style="{StaticResource ControlBarText}" Margin="14,0,0,0" AutomationProperties.AutomationId="ElapsedTime">
-                <Run Text="{Binding ElapsedText, Mode=OneWay}" />
-                <Run Text=" / " Foreground="{StaticResource Brush.OnVideoSecondary}" />
-                <Run Text="{Binding DurationText, Mode=OneWay}" Foreground="{StaticResource Brush.OnVideoSecondary}" />
-              </TextBlock>
+              <Slider Style="{StaticResource FlatSlider}" Width="110" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" VerticalAlignment="Center"
+                      SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True" TickFrequency="1" Margin="2,0,0,0" ToolTip="Volume (↑ / ↓)"
+                      AutomationProperties.AutomationId="VolumeSlider" AutomationProperties.Name="Volume" />
+              <TextBlock Text="{Binding VolumePercentText}" Style="{StaticResource ControlBarText}" FontSize="12" MinWidth="40" Margin="10,0,0,0"
+                         VerticalAlignment="Center" AutomationProperties.AutomationId="VolumePercent" />
+            </StackPanel>
+
+            <!-- Centre : précédent, −10 s, lecture / pause, +30 s, suivant. -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+              <Button Style="{StaticResource IconButton}" Content="&#xE892;" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanGoPrevious}" ToolTip="Précédent (←)"
+                      Margin="0,0,6,0" AutomationProperties.AutomationId="PreviousButton" AutomationProperties.Name="Précédent"
+                      Visibility="{Binding ShowNavigationButtons, Converter={StaticResource BoolToVisibility}}" />
+              <Button Style="{StaticResource IconButton}" Command="{Binding SeekBackwardCommand}" IsEnabled="{Binding CanSeek}" ToolTip="Reculer de 10 s (Maj+←)"
+                      Margin="0,0,6,0" AutomationProperties.AutomationId="SeekBackButton" AutomationProperties.Name="Reculer de 10 secondes"
+                      Visibility="{Binding ShowSeekButtons, Converter={StaticResource BoolToVisibility}}">
+                <Viewbox Width="26" Height="26">
+                  <Canvas Width="24" Height="24">
+                    <Path Data="M 12,4.5 A 8,8 0 1 1 6.35,6.85" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path Data="M 14.3,2.4 L 12,4.5 L 14.3,6.6" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                    <TextBlock Canvas.Left="0" Canvas.Top="7.6" Width="24" Text="10" FontFamily="{StaticResource Font.Text}" FontSize="7.5" FontWeight="SemiBold"
+                               TextAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                  </Canvas>
+                </Viewbox>
+              </Button>
+              <Button Command="{Binding TogglePlayPauseCommand}" ToolTip="Lecture / Pause (Espace)" IsEnabled="{Binding IsMediaMode}" Margin="4,0,10,0"
+                      AutomationProperties.AutomationId="PlayPauseButton" AutomationProperties.Name="Lecture / Pause">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource PlayButton}">
+                    <Setter Property="Content" Value="&#xE768;" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                        <Setter Property="Content" Value="&#xE769;" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+              </Button>
+              <Button Style="{StaticResource IconButton}" Command="{Binding SkipForward30Command}" IsEnabled="{Binding CanSeek}" ToolTip="Avancer de 30 s"
+                      Margin="0,0,6,0" AutomationProperties.AutomationId="SkipForwardButton" AutomationProperties.Name="Avancer de 30 secondes"
+                      Visibility="{Binding ShowSeekButtons, Converter={StaticResource BoolToVisibility}}">
+                <Viewbox Width="26" Height="26">
+                  <Canvas Width="24" Height="24">
+                    <Path Data="M 12,4.5 A 8,8 0 1 0 17.65,6.85" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    <Path Data="M 9.7,2.4 L 12,4.5 L 9.7,6.6" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                    <TextBlock Canvas.Left="0" Canvas.Top="7.6" Width="24" Text="30" FontFamily="{StaticResource Font.Text}" FontSize="7.5" FontWeight="SemiBold"
+                               TextAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                  </Canvas>
+                </Viewbox>
+              </Button>
+              <Button Style="{StaticResource IconButton}" Content="&#xE893;" Command="{Binding NextCommand}" IsEnabled="{Binding CanGoNext}" ToolTip="Suivant (→)"
+                      AutomationProperties.AutomationId="NextButton" AutomationProperties.Name="Suivant"
+                      Visibility="{Binding ShowNavigationButtons, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>
 
             <!-- Centre : boutons photo. -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
+            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Visibility="{Binding IsPhotoMode, Converter={StaticResource BoolToVisibility}}">
               <Button Style="{StaticResource IconButton}" Content="&#xE892;" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanGoPrevious}" ToolTip="Précédent (←)" />
               <Button Style="{StaticResource IconButton}" Content="&#xE893;" Command="{Binding NextCommand}" IsEnabled="{Binding CanGoNext}" ToolTip="Suivant (→)" />
@@ -395,8 +408,23 @@
               <Button Style="{StaticResource IconButton}" Content="&#xE7AD;" Command="{Binding RotateClockwiseCommand}" ToolTip="Pivoter à droite (R)" />
             </StackPanel>
 
-            <!-- Droite : plein écran. -->
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+            <!-- Droite : vitesse, paramètres, plein écran (le plus à droite). -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <Button x:Name="SpeedButton" Content="{Binding SpeedButtonText}" Command="{Binding ToggleSpeedMenuCommand}" ToolTip="Vitesse de lecture"
+                      AutomationProperties.AutomationId="SpeedButton" AutomationProperties.Name="{Binding SpeedButtonText}"
+                      Visibility="{Binding IsMediaMode, Converter={StaticResource BoolToVisibility}}">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource SpeedButton}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsSpeedBadgeVisible}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+              </Button>
+              <Button x:Name="QuickMenuButton" Style="{StaticResource IconButton}" Content="&#xE713;" Command="{Binding ToggleQuickMenuCommand}" ToolTip="Paramètres"
+                      AutomationProperties.AutomationId="QuickMenuButton" AutomationProperties.Name="Paramètres" />
               <Button Command="{Binding ToggleFullscreenCommand}" ToolTip="Plein écran (F)"
                       AutomationProperties.AutomationId="FullscreenButton" AutomationProperties.Name="Plein écran">
                 <Button.Style>
@@ -416,7 +444,7 @@
       </Border>
 
       <!-- Menu rapide (roue dentée). -->
-      <Border x:Name="QuickMenu" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,64" Width="320" Padding="6"
+      <Border x:Name="QuickMenu" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,64" Width="320" Padding="6"
               Visibility="{Binding IsQuickMenuOpen, Converter={StaticResource BoolToVisibility}}">
         <StackPanel>
           <Button Style="{StaticResource MenuRowButton}" Command="{Binding OpenSpeedMenuCommand}" IsEnabled="{Binding IsMediaMode}">
@@ -477,21 +505,25 @@
       </Border>
 
       <!-- Menu des vitesses (bouton « x1 » ou menu rapide). -->
-      <Border x:Name="SpeedMenu" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,64" Width="200" Padding="6"
+      <Border x:Name="SpeedMenu" Style="{StaticResource FloatingPanel}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,60,64" Width="200" Padding="6"
               Visibility="{Binding IsSpeedMenuOpen, Converter={StaticResource BoolToVisibility}}">
         <StackPanel>
-          <TextBlock Text="Vitesse de lecture" Style="{StaticResource Text.Caption}" Margin="14,6,14,6" AutomationProperties.AutomationId="SpeedMenuTitle" />
+          <TextBlock Text="Vitesse de lecture" FontWeight="SemiBold" Margin="14,6,14,2" AutomationProperties.AutomationId="SpeedMenuTitle" />
           <ItemsControl ItemsSource="{Binding SpeedOptions}" AutomationProperties.AutomationId="SpeedOptions">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type vm:SpeedOption}">
-                <Button Style="{StaticResource MenuRowButton}" Padding="14,6" AutomationProperties.Name="{Binding Label}"
-                        Command="{Binding DataContext.ChooseSpeedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
-                  <DockPanel>
-                    <TextBlock Text="&#xE73E;" Style="{StaticResource MenuGlyph}" Foreground="{DynamicResource Brush.Accent}"
-                               Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}, ConverterParameter=Hidden}" />
-                    <TextBlock Text="{Binding Label}" />
-                  </DockPanel>
-                </Button>
+                <StackPanel>
+                  <TextBlock Text="{Binding GroupHeader}" Style="{StaticResource Text.Caption}" FontSize="11" Margin="14,8,14,2"
+                             Visibility="{Binding HasGroupHeader, Converter={StaticResource BoolToVisibility}}" />
+                  <Button Style="{StaticResource MenuRowButton}" Padding="14,5" AutomationProperties.Name="{Binding Label}"
+                          Command="{Binding DataContext.ChooseSpeedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
+                    <DockPanel>
+                      <TextBlock Text="&#xE73E;" Style="{StaticResource MenuGlyph}" Foreground="{DynamicResource Brush.Accent}"
+                                 Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}, ConverterParameter=Hidden}" />
+                      <TextBlock Text="{Binding Label}" />
+                    </DockPanel>
+                  </Button>
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -567,9 +599,11 @@
                 <RadioButton GroupName="Theme" Style="{StaticResource Segment}" Content="Clair" IsChecked="{Binding Theme, Converter={StaticResource EqualsTo}, ConverterParameter=Light}" />
               </WrapPanel>
               <TextBlock Text="Contrôles affichés" Style="{StaticResource SettingLabel}" />
-              <CheckBox Style="{StaticResource PanelCheckBox}" Content="Boutons −10 s / +10 s" IsChecked="{Binding ShowSeekButtons, Mode=TwoWay}" />
+              <CheckBox Style="{StaticResource PanelCheckBox}" Content="Boutons −10 s / +30 s" IsChecked="{Binding ShowSeekButtons, Mode=TwoWay}" />
               <CheckBox Style="{StaticResource PanelCheckBox}" Content="Boutons Précédent / Suivant" IsChecked="{Binding ShowNavigationButtons, Mode=TwoWay}" />
               <CheckBox Style="{StaticResource PanelCheckBox}" Content="Badge de vitesse permanent" IsChecked="{Binding PersistentSpeedBadge, Mode=TwoWay}" />
+              <CheckBox Style="{StaticResource PanelCheckBox}" Content="Adapter la fenêtre à la forme de la vidéo" IsChecked="{Binding FitWindowToVideo, Mode=TwoWay}"
+                        ToolTip="En mode fenêtré, la hauteur de la fenêtre suit les vidéos horizontales : pas de bandes noires sur les côtés." />
               <TextBlock Text="Masquer les contrôles après" Style="{StaticResource SettingLabel}" />
               <WrapPanel>
                 <RadioButton GroupName="Hide" Style="{StaticResource Segment}" Content="2 s" IsChecked="{Binding HideDelaySeconds, Converter={StaticResource EqualsTo}, ConverterParameter=2}" />
