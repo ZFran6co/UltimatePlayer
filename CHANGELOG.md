@@ -2,6 +2,37 @@
 
 Les notes de chaque release GitHub sont tirées de ce fichier (section dont le titre commence par l'étiquette).
 
+## v0.5.0 — 18 décembre 2026
+
+Nouveau moteur de lecture, mpv : il supprime les causes de la coupure du son au retour de x2 à x1 et du son qui continuait pendant une pause en fin de clip (mesuré dans la CI, à confirmer à l'oreille), et le zoom est fait au rendu de l'image. LibVLC reste disponible en secours. Nouveau bouton de mise à jour dans les réglages. Les réglages existants sont conservés.
+
+**Corrections**
+
+- **Silence au retour de x2 à x1.** Cause, trouvée dans le code de LibVLC 3 : le son part vers la carte son jusqu'à 2 s à l'avance, déjà traité à l'ancienne vitesse. Pour le jeter, la v0.3 relançait la piste audio, et le son déjà lu dans le fichier était perdu, d'où environ une seconde de silence. mpv change la vitesse au fil de l'eau, sans relance, repositionnement ni vidage du son : le son continue. Mesuré dans la CI sur 10 changements de vitesse : son et image avancent ensemble à 0,12 s près au plus (le tampon de la carte son), écart de synchronisation de 80 ms au plus.
+- **Pause près de la fin : l'image s'arrête mais le son continue, puis manque à la reprise.** Cause, également dans LibVLC 3 : à la fin du fichier, LibVLC attend que la carte son ait tout joué en gardant un verrou que la pause doit aussi prendre ; la pause n'était donc appliquée qu'une fois le son fini. Même racine que le problème précédent (le son préparé d'avance), mais un autre mécanisme. Avec mpv, la pause arrête le son et l'image au même instant, et la reprise repart au même endroit : vérifié dans la CI à 4,9 s, 2 s, 0,9 s et 0,3 s de la fin. Ce test a montré que mpv, réglé par défaut, avait une version réduite du même défaut dans les 0,2 à 0,4 dernières secondes (enchaînement audio « sans blanc ») : ce réglage, inutile ici, est désactivé.
+- **Zoom.** L'agrandissement est fait par mpv au rendu de l'image, dans la zone vidéo, que le décodage soit matériel ou logiciel. Il ne dépend plus du recadrage de LibVLC, dont le résultat changeait selon le décodage. Toujours ancré sous le curseur, avec déplacement jusqu'aux bords exacts, retour exact à 100 % et mini-carte.
+- **Après la fin d'un clip**, cliquer dans la barre de progression reprend la lecture à l'endroit cliqué.
+
+**Nouveautés**
+
+- **Mises à jour** : engrenage → Tous les réglages → section « Mises à jour », sous « À propos ». « Vérifier les mises à jour » interroge les versions publiées sur GitHub. « Mettre à jour maintenant » télécharge l'installateur et vérifie sa taille et son empreinte SHA-256 (celles de `SHA256SUMS.txt`, publié avec chaque version) ; il n'est lancé que s'il est identique. Ultimate Player se ferme, s'installe par-dessus l'ancienne version et se relance, réglages conservés. Version portable : la page de la version s'ouvre. Aucune vérification automatique, rien d'envoyé à part la requête anonyme à GitHub.
+- **Démarrage** : la lecture est lancée quand mpv confirme que le fichier est chargé. Si aucune image n'arrive en 15 s, le message « La lecture ne démarre pas » remplace l'écran noir, avec un bouton pour réessayer.
+- **Image par image** : Alt+← recule maintenant d'exactement une image.
+- **Moteur de lecture** au choix dans les réglages (Décodage) : mpv (recommandé) ou LibVLC (secours). L'installateur grossit en conséquence (libmpv-2.dll, qui contient FFmpeg : 98,6 Mo avant compression).
+
+**Validé**
+
+- 307 tests automatiques, sous Linux et dans la CI Windows.
+- Test d'interface Windows avec mpv : 224 vérifications réussies. Notamment : première image 0,3 s après l'ouverture depuis l'Explorateur (1,8 s après le lancement du processus, sur une machine sans carte graphique) et 0,07 à 0,17 s pour les fichiers suivants ; maintiens répétés et changements de vitesse sans repositionnement ; pause près de la fin ; image par image exacte dans les deux sens ; zoom de 125 à 300 % sur des vidéos 16:9, 21:9, 4:3, verticale et de téléphone, avec arrêt aux quatre bords ; bouton de mise à jour (essai à blanc : la v0.4.0 publiée est téléchargée et son empreinte vérifiée, sans l'installer) ; décodage d'un échantillon de chaque format déclaré.
+
+**À vérifier par toi**
+
+- Le son à l'oreille : la CI n'a pas de carte son (mpv y utilise une sortie muette qui garde la même horloge).
+- L'écran noir au premier démarrage : il ne se reproduit pas dans la CI, et sa cause sur ton PC n'est pas connue. Si le message « La lecture ne démarre pas » apparaît, envoie le journal.
+- Le zoom en décodage matériel sur ton PC (le runner n'a pas de carte graphique).
+- La première vraie mise à jour se fera de la v0.5.0 vers la version suivante : jusque-là, le bouton ne peut répondre que « déjà à jour ».
+- Tests 16 à 21 de `docs/TESTS_MANUELS.md`.
+
 ## v0.4.0 — 16 décembre 2026
 
 Zoom corrigé pour les vidéos de téléphone, nouvelle barre de commandes inspirée de Films et TV, image par image, fenêtre adaptée à la vidéo et retour au premier plan. Les réglages existants sont conservés.
