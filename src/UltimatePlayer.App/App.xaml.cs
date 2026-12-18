@@ -10,6 +10,7 @@ using UltimatePlayer.Core.Cut;
 using UltimatePlayer.Core.Diagnostics;
 using UltimatePlayer.Core.Settings;
 using UltimatePlayer.Media;
+using UltimatePlayer.Media.Mpv;
 using UltimatePlayer.Windows;
 
 namespace UltimatePlayer.App;
@@ -24,7 +25,7 @@ public partial class App : Application
     private RollingFileLogger? _fileLogger;
     private SingleInstance? _singleInstance;
     private SettingsService? _settings;
-    private LibVlcEngine? _engine;
+    private IMediaEngine? _engine;
     private PlayerViewModel? _viewModel;
     private MainWindow? _window;
     private int _unexpectedErrors;
@@ -61,8 +62,8 @@ public partial class App : Application
         _settings = new SettingsService(new SettingsStore(AppPaths.SettingsFile, _logger), _logger);
         ThemeManager.Apply(_settings.Current.Theme);
 
-        // LibVLC se charge sur son propre thread pendant que la fenêtre s'affiche.
-        _engine = new LibVlcEngine(new DispatcherSynchronizationContext(Dispatcher), _logger);
+        // Le moteur se charge sur son propre thread pendant que la fenêtre s'affiche.
+        _engine = CreateEngine(_settings.Current.Engine);
         _ = _engine.InitializeAsync();
 
         var perf = new PerformanceTracker(_logger, () => Process.GetCurrentProcess().StartTime);
@@ -93,6 +94,41 @@ public partial class App : Application
             _viewModel.OpenPath(received[0], "autre instance");
             WindowHelpers.BringToFront(new System.Windows.Interop.WindowInteropHelper(_window).Handle);
         });
+    }
+
+    /// <summary>
+    /// mpv par défaut ; LibVLC si le réglage le demande, ou si libmpv est absente ou inutilisable (le journal le dit).
+    /// ULTIMATEPLAYER_ENGINE=mpv|libvlc force le choix (diagnostic, tests).
+    /// </summary>
+    private IMediaEngine CreateEngine(PlaybackEngine preferred)
+    {
+        var forced = Environment.GetEnvironmentVariable("ULTIMATEPLAYER_ENGINE");
+        if (string.Equals(forced, "libvlc", StringComparison.OrdinalIgnoreCase))
+        {
+            preferred = PlaybackEngine.LibVlc;
+        }
+        else if (string.Equals(forced, "mpv", StringComparison.OrdinalIgnoreCase))
+        {
+            preferred = PlaybackEngine.Mpv;
+        }
+
+        var ui = new DispatcherSynchronizationContext(Dispatcher);
+        if (preferred == PlaybackEngine.Mpv)
+        {
+            if (MpvEngine.IsAvailable(out var reason))
+            {
+                _logger.Info("Moteur de lecture : mpv.");
+                return new MpvEngine(ui, _logger);
+            }
+
+            _logger.Warn($"Moteur mpv indisponible ({reason}) : moteur de secours LibVLC utilisé.");
+        }
+        else
+        {
+            _logger.Info("Moteur de lecture : LibVLC (choisi dans les réglages).");
+        }
+
+        return new LibVlcEngine(ui, _logger);
     }
 
     protected override void OnExit(ExitEventArgs e)

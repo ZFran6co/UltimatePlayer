@@ -367,6 +367,38 @@ public class VideoZoomTests
         }
     }
 
+    [Theory]
+    [InlineData(1920, 1080, VideoOrientation.TopLeft)]
+    [InlineData(1080, 1920, VideoOrientation.TopLeft)]
+    [InlineData(1920, 1080, VideoOrientation.RightTop)]
+    public void Vue_pour_mpv_l_image_agrandie_tombe_exactement_a_sa_place(int width, int height, VideoOrientation orientation)
+    {
+        var zoom = new VideoZoom();
+        zoom.SetViewport(1028, 681);
+        zoom.SetVideo(width, height, orientation: orientation);
+        Assert.Null(zoom.View()); // 100 % : aucun agrandissement, aucun décalage
+
+        zoom.ZoomAt(514, 340.5, 2.0);
+        var centered = zoom.View()!.Value;
+        Assert.Equal(2.0, centered.Zoom, 9);
+        Assert.Equal(0, centered.PanX, 9);
+        Assert.Equal(0, centered.PanY, 9);
+
+        foreach (var (dx, dy) in new[] { (-1e5, -1e5), (1e5, 1e5), (120.0, -45.0) })
+        {
+            zoom.PanBy(dx, dy);
+            var view = zoom.View()!.Value;
+            var image = zoom.ImageRect();
+
+            // Règle de placement de mpv (video/out/aspect.c) : bord = (zone − image) / 2 + décalage × image.
+            Assert.Equal(image.X, ((1028 - image.Width) / 2) + (view.PanX * image.Width), 6);
+            Assert.Equal(image.Y, ((681 - image.Height) / 2) + (view.PanY * image.Height), 6);
+        }
+
+        zoom.Reset();
+        Assert.Null(zoom.View()); // retour à 100 % : toute translation supprimée
+    }
+
     [Fact]
     public void Sans_taille_de_video_connue_le_zoom_est_inactif()
     {

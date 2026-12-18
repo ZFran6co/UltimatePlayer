@@ -467,8 +467,14 @@ function Save-Shot([string] $name) {
     finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
 
+# Journal du zoom : « recadrage » (LibVLC) ou « zone visible » (mpv), même mesure en pixels de l'image redressée.
+$ZoomRegion = '(?:recadrage|zone visible) (\d+)x(\d+)\+(\d+)\+(\d+)'
+$ZoomAny = '(?:recadrage|zone visible)'
+$Zoom100 = '(?:recadrage supprimé|zone visible : image entière) \(zoom 100 %\)'
+$ZoomNewFile = '(?:recadrage annulé|zone visible : image entière) \(nouveau fichier'
+
 function Get-LastCrop([long] $mark) {
-    $found = [regex]::Matches((Read-LogFrom $mark), 'recadrage (\d+)x(\d+)\+(\d+)\+(\d+)')
+    $found = [regex]::Matches((Read-LogFrom $mark), $ZoomRegion)
     if ($found.Count -eq 0) { return $null }
     $m = $found[$found.Count - 1]
     return [pscustomobject]@{ W = [int]$m.Groups[1].Value; H = [int]$m.Groups[2].Value; X = [int]$m.Groups[3].Value; Y = [int]$m.Groups[4].Value }
@@ -511,6 +517,10 @@ try {
     Update-View
     Write-Host "Fenêtre : $($main.Current.Name) ($([int]$rect.Width)x$([int]$rect.Height), zone vidéo $($script:vw)x$($script:vh))"
     Check ([math]::Abs($script:vw / $script:vh - 16 / 9) -lt 0.012) "Fenêtre : zone vidéo à la forme de la vidéo 16:9, sans bandes sur les côtés ($($script:vw)x$($script:vh))"
+    $script:mpv = (Read-LogFrom 0) -match 'Moteur de lecture : mpv\.'
+    Check $script:mpv 'Moteur : mpv utilisé (libmpv livrée avec l''application, pas de repli sur LibVLC)'
+    $mpvLine = [regex]::Match((Read-LogFrom 0), 'mpv \S+ initialisé[^\r\n]*').Value
+    if ($mpvLine) { Write-Host "::notice::$mpvLine" }
 
     # ----- 1. Panneau Cut -----
     Wake-Hud
@@ -603,6 +613,25 @@ try {
     if ($null -ne $buttonDuringHold) { Check ($buttonDuringHold -eq 'x2') "Bouton de vitesse : « x2 » affiché pendant le maintien ($buttonDuringHold)" }
     Check ((Get-Name 'SpeedButton') -eq 'x1') "Bouton de vitesse : « x1 » après le relâchement ($(Get-Name 'SpeedButton'))"
     Check (Test-Playing) 'Maintien répété : la lecture continue'
+    if ($script:mpv) {
+        # Le son et l'image avancent ensemble à chaque changement de vitesse : la position du son 0,4 s après le
+        # changement a progressé comme celle de l'image depuis l'instant du changement (aucune relance, aucun trou).
+        $syncLog = Read-LogFrom $holdStart
+        $rates = [regex]::Matches($syncLog, 'vitesse (\d+(?:[.,]\d+)?)x appliquée \(son continu[^;]*; avant : image ([\d.]+) s, son ([\d.]+) s')
+        $afters = [regex]::Matches($syncLog, 'synchro \(0,4 s après le passage à [^)]*\) : image ([\d.]+) s, son ([\d.]+) s, écart A/V (-?\d+) ms')
+        $pairs = [math]::Min($rates.Count, $afters.Count)
+        $worstGap = 0.0; $worstSync = 0
+        for ($i = 0; $i -lt $pairs; $i++) {
+            $inv = [Globalization.CultureInfo]::InvariantCulture
+            $videoAdvance = [double]::Parse($afters[$i].Groups[1].Value, $inv) - [double]::Parse($rates[$i].Groups[2].Value, $inv)
+            $audioAdvance = [double]::Parse($afters[$i].Groups[2].Value, $inv) - [double]::Parse($rates[$i].Groups[3].Value, $inv)
+            $worstGap = [math]::Max($worstGap, [math]::Abs($audioAdvance - $videoAdvance))
+            $worstSync = [math]::Max($worstSync, [math]::Abs([int]$afters[$i].Groups[3].Value))
+        }
+        Write-Host "::notice::Synchro aux changements de vitesse : $pairs mesures, écart d'avancée son/image maximal $([math]::Round($worstGap * 1000)) ms, écart A/V maximal $worstSync ms"
+        Check ($pairs -ge 8) "Vitesse : positions du son et de l'image relevées à chaque changement ($pairs)"
+        Check (($worstGap -le 0.12) -and ($worstSync -le 100)) "Vitesse : le son avance avec l'image à chaque changement, sans trou ($([math]::Round($worstGap * 1000)) ms, A/V $worstSync ms)"
+    }
 
     # ----- 5. Vitesses : clavier, puis bouton « x1 » de la barre -----
     $speedStart = Get-LogMark
@@ -610,7 +639,7 @@ try {
     foreach ($step in @(@('2', '2x', 'x2'), @('0', '1x', 'x1'), @('1', '1[,.]5x', 'x1,5'), @('3', '3x', 'x3'), @('0', '1x', 'x1'))) {
         Send-Key $step[0]
         $label = $step[1] -replace '\[,\.\]', ','
-        Check (Wait-Log $mark "vitesse $($step[1]) appliquée, son relancé \(position inchangée\)" 3) "Vitesse : touche $($step[0]) → $label appliquée, son relancé sans repositionnement"
+        Check (Wait-Log $mark "vitesse $($step[1]) appliquée(, son relancé \(position inchangée\)| \(son continu)" 3) "Vitesse : touche $($step[0]) → $label appliquée, sans repositionnement"
         Wake-Hud
         Check ((Get-Name 'SpeedButton') -eq $step[2]) "Vitesse : le bouton affiche « $($step[2]) » ($(Get-Name 'SpeedButton'))"
         $mark = Get-LogMark
@@ -758,12 +787,13 @@ try {
     Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 2000
     $frameD = Get-RegionHash
     Check ($frameD -ne $frameC) 'Image par image : Alt+← change d''image'
-    # Recul exact non garanti avec LibVLC 3 (voir docs/DECODAGE.md) : constaté et rapporté, sans faire échouer le test.
-    Write-Host "::notice::Image par image : Alt+← revient exactement à l'image précédente : $(if ($frameD -eq $frameB) { 'oui' } else { 'non (recul approché, limite de LibVLC 3)' })"
+    if ($script:mpv) { Check ($frameD -eq $frameB) 'Image par image : Alt+← revient exactement à l''image précédente (mpv)' }
+    else { Write-Host "::notice::Image par image : Alt+← revient exactement à l'image précédente : $(if ($frameD -eq $frameB) { 'oui' } else { 'non (recul approché, limite de LibVLC 3)' })" }
     Send-Key '%{LEFT}'; Start-Sleep -Milliseconds 2000
     $frameE = Get-RegionHash
     Write-Host "::notice::Image par image : un second Alt+← change encore d'image : $(if ($frameE -ne $frameD) { 'oui' } else { 'non' })"
-    Write-Host "::notice::Image par image : le second Alt+← retrouve exactement la première image : $(if ($frameE -eq $frameA) { 'oui' } else { 'non (recul approché)' })"
+    if ($script:mpv) { Check ($frameE -eq $frameA) 'Image par image : un second Alt+← recule encore d''exactement une image (mpv)' }
+    else { Write-Host "::notice::Image par image : le second Alt+← retrouve exactement la première image : $(if ($frameE -eq $frameA) { 'oui' } else { 'non (recul approché)' })" }
     Write-Host "::notice::Image par image : A=$frameA B=$frameB C=$frameC D=$frameD E=$frameE"
     ((Read-LogFrom $mark) -split "`r?`n" | Where-Object { $_ -match 'image (suivante|précédente)|déplacement à' }) | Select-Object -First 12 | ForEach-Object { Write-Host "     $_" }
     $frameLog = Read-LogFrom $mark
@@ -772,6 +802,45 @@ try {
     Save-Shot '20-image-par-image.png'
     Send-Key ' '; Start-Sleep -Milliseconds 600
     Check (Test-Playing) 'Image par image : Espace relance la lecture (le menu système de Windows n''a pas pris le clavier)'
+
+    # ----- 5 quinquies. Pause près de la fin du clip : le son s'arrête aussitôt et reprend au même endroit -----
+    if ($script:mpv) {
+        Check (Open-InApp (Join-Path $clips '01 - clip.mp4')) 'Pause près de la fin : clip de 10 s ouvert'
+        $inv = [Globalization.CultureInfo]::InvariantCulture
+        $syncPattern = 'synchro \(([^)]*)\) : image ([\d.]+) s, son ([\d.]+) s'
+        $iteration = 0
+        foreach ($remaining in @(2.0, 1.0, 0.5)) {
+            Wake-Hud
+            $bar = (Find-Element 'SeekBar').Current.BoundingRectangle
+            $target = 10.0 - $remaining - 0.5
+            Click-Left ([int]($bar.X + $bar.Width * $target / 10.0)) ([int]($bar.Y + $bar.Height - 9))
+            if ($iteration -gt 0) { Start-Sleep -Milliseconds 150; Send-Key ' ' } # après la fin, mpv attend en pause
+            $iteration++
+            Start-Sleep -Milliseconds 500
+            $mark = Get-LogMark
+            Send-Key ' ' # pause
+            Start-Sleep -Milliseconds 900
+            $entries = [regex]::Matches((Read-LogFrom $mark), $syncPattern)
+            $atPause = $entries | Where-Object { $_.Groups[1].Value -eq 'pause' } | Select-Object -First 1
+            $later = $entries | Where-Object { $_.Groups[1].Value -like 'pause, 0,5 s*' } | Select-Object -First 1
+            if (($null -eq $atPause) -or ($null -eq $later)) { Fail "Pause à $remaining s de la fin : positions du son non relevées"; continue }
+            $videoAtPause = [double]::Parse($atPause.Groups[2].Value, $inv); $audioAtPause = [double]::Parse($atPause.Groups[3].Value, $inv)
+            $audioLater = [double]::Parse($later.Groups[3].Value, $inv); $videoLater = [double]::Parse($later.Groups[2].Value, $inv)
+            Write-Host "::notice::Pause à $([math]::Round(10 - $videoAtPause, 2)) s de la fin : son $audioAtPause → $audioLater s en 0,5 s, image $videoAtPause → $videoLater s"
+            Check (([math]::Abs($audioLater - $audioAtPause) -le 0.02) -and ([math]::Abs($videoLater - $videoAtPause) -le 0.02)) "Pause à $remaining s de la fin : le son et l'image s'arrêtent aussitôt"
+            $mark = Get-LogMark
+            Send-Key ' ' # reprise
+            Start-Sleep -Milliseconds 300
+            $resume = [regex]::Matches((Read-LogFrom $mark), $syncPattern) | Where-Object { $_.Groups[1].Value -eq 'reprise' } | Select-Object -First 1
+            $audioResume = if ($resume) { [double]::Parse($resume.Groups[3].Value, $inv) } else { -1 }
+            Check (($null -ne $resume) -and ([math]::Abs($audioResume - $audioLater) -le 0.05)) "Pause à $remaining s de la fin : le son reprend au même endroit ($audioLater → $audioResume s)"
+            Check (Wait-Log $mark 'fin du fichier' ($remaining + 3)) "Pause à $remaining s de la fin : le clip se termine normalement après la reprise"
+            Start-Sleep -Milliseconds 300
+        }
+        Check (-not ((Read-LogFrom 0) -cmatch '\bERROR\b')) 'Pause près de la fin : aucune erreur'
+        [void] (Open-InApp (Join-Path $clips '02 - clip.mp4'))
+        Start-Sleep -Seconds 1
+    }
 
     # ----- 6. Zoom (clic droit maintenu + molette) -----
     Start-Sleep -Seconds 1
@@ -809,7 +878,7 @@ try {
     # Clic droit simple pendant le zoom : le HUD disparaît, le zoom reste ; la vidéo remplit la zone des bandes.
     $mark = Get-LogMark
     Click-Right ($script:cx + 100) $script:cy; Start-Sleep -Milliseconds 600
-    Check ((-not (Test-Shown 'QuickMenuButton')) -and (-not ((Read-LogFrom $mark) -match 'recadrage'))) 'Zoom : un clic droit simple masque le HUD sans changer le zoom'
+    Check ((-not (Test-Shown 'QuickMenuButton')) -and (-not ((Read-LogFrom $mark) -match $ZoomAny))) 'Zoom : un clic droit simple masque le HUD sans changer le zoom'
     if ($null -ne $probe) {
         $bright = Get-BrightFraction $probe
         Write-Host "::notice::Bandes noires : part d'image dans la bande de 100 % = $dark ; à 150 % = $bright"
@@ -848,7 +917,7 @@ try {
         Check (-not ($miniLog -match 'vitesse ')) 'Mini-carte : la vitesse ne change pas'
         $mark = Get-LogMark
         Click-Element (Find-Element 'MiniMapResetButton')
-        Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Mini-carte : le bouton « 100 % » revient à l''image entière'
+        Check (Wait-Log $mark $Zoom100 3) 'Mini-carte : le bouton « 100 % » revient à l''image entière'
         Start-Sleep -Milliseconds 400
         Check (-not (Test-Shown 'MiniMapResetButton')) 'Mini-carte : elle disparaît à 100 %'
     }
@@ -859,11 +928,11 @@ try {
     Release-Right
     $mark = Get-LogMark
     Zoom-At ($script:cx - 250) $script:cy (-2)
-    Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Zoom : molette vers le bas → retour à 100 % (image entière)'
+    Check (Wait-Log $mark $Zoom100 3) 'Zoom : molette vers le bas → retour à 100 % (image entière)'
     $mark = Get-LogMark
     [UiTestInput]::Wheel(-120); Start-Sleep -Milliseconds 400
     $indicator = Find-Element 'ZoomIndicator'
-    Check ((-not ((Read-LogFrom $mark) -match 'recadrage')) -and ($null -ne $indicator) -and ($indicator.Current.Name -eq 'Zoom 100 %')) 'Zoom : impossible de descendre sous 100 %'
+    Check ((-not ((Read-LogFrom $mark) -match $ZoomAny)) -and ($null -ne $indicator) -and ($indicator.Current.Name -eq 'Zoom 100 %')) 'Zoom : impossible de descendre sous 100 %'
     Release-Right
     Check (-not (Test-Shown 'MiniMapResetButton')) 'Mini-carte : absente à 100 %'
 
@@ -892,7 +961,7 @@ try {
     Check (($null -ne $edge) -and (($edge.Y + $edge.H) -ge 718) -and (Test-CropSize $edge 2.0 1280 720)) "Zoom : arrêt au bord bas, sans bande ($(Format-Crop $edge))"
     $mark = Get-LogMark
     Drag-Middle $script:cx ($script:cy + 60) 0 (-250)
-    Check (-not ((Read-LogFrom $mark) -match 'recadrage')) 'Zoom : au bord, continuer à tirer ne déplace plus rien'
+    Check (-not ((Read-LogFrom $mark) -match $ZoomAny)) 'Zoom : au bord, continuer à tirer ne déplace plus rien'
 
     # Vitesse pendant le zoom : le zoom ne bouge pas.
     $mark = Get-LogMark
@@ -900,17 +969,17 @@ try {
     [void] (Wait-Log $mark 'vitesse 2x appliquée' 3)
     Send-Key '0'
     [void] (Wait-Log $mark 'vitesse 1x appliquée' 3)
-    Check ((-not ((Read-LogFrom $mark) -match 'recadrage')) -and (Test-Shown 'MiniMapResetButton')) 'Zoom : changer de vitesse garde le zoom et la mini-carte'
+    Check ((-not ((Read-LogFrom $mark) -match $ZoomAny)) -and (Test-Shown 'MiniMapResetButton')) 'Zoom : changer de vitesse garde le zoom et la mini-carte'
     $mark = Get-LogMark
     Send-Key 'z'
-    Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Zoom : la touche Z revient à 100 %'
+    Check (Wait-Log $mark $Zoom100 3) 'Zoom : la touche Z revient à 100 %'
 
     # Changement de fichier : retour à 100 %.
     Zoom-At $script:cx $script:cy 2
     Release-Right
     Wake-Hud; $mark = Get-LogMark
     Invoke-Element 'NextArrow'
-    Check (Wait-Log $mark 'recadrage annulé \(nouveau fichier' 10) 'Zoom : le clip suivant s''ouvre à 100 %'
+    Check (Wait-Log $mark $ZoomNewFile 10) 'Zoom : le clip suivant s''ouvre à 100 %'
     Start-Sleep -Milliseconds 800
     Check (-not (Test-Shown 'MiniMapResetButton')) 'Zoom : plus de mini-carte au clip suivant'
     Start-Sleep -Milliseconds 200
@@ -964,7 +1033,7 @@ try {
     else { Fail 'Plein écran : bande noire attendue à 100 % sur l''écran 4:3 du runner, introuvable' }
     $mark = Get-LogMark
     Send-Key 'z'
-    Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Plein écran : touche Z → 100 %'
+    Check (Wait-Log $mark $Zoom100 3) 'Plein écran : touche Z → 100 %'
     Check (Test-Fullscreen) 'Plein écran : la touche Z ne quitte pas le plein écran'
 
     # Réduire, puis restaurer comme depuis la barre des tâches : retour en plein écran, lecture continue.
@@ -1008,15 +1077,15 @@ try {
     Save-Shot '18-verticale-zoom.png'
     $mark = Get-LogMark
     Send-Key 'z'
-    Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Vidéo verticale : retour à 100 %'
+    Check (Wait-Log $mark $Zoom100 3) 'Vidéo verticale : retour à 100 %'
 
     # ----- 8 bis. Vidéo de téléphone : enregistrée couchée, affichée en portrait -----
     $windowBefore = @($script:vw, $script:vh)
     $mark = Get-LogMark
     Check (Open-InApp $phoneClip) 'Vidéo de téléphone : ouverte'
-    $orientation = [regex]::Match((Read-LogFrom $mark), 'orientation (\w+)').Groups[1].Value
-    Write-Host "::notice::Vidéo de téléphone : orientation lue par LibVLC = $orientation"
-    Check ($orientation -in @('RightTop', 'LeftBottom')) "Vidéo de téléphone : enregistrée couchée, reconnue ($orientation)"
+    $orientation = [regex]::Match((Read-LogFrom $mark), 'orientation (\w+)|rotation (\d+)°').Value
+    Write-Host "::notice::Vidéo de téléphone : $orientation"
+    Check ($orientation -match 'RightTop|LeftBottom|rotation (90|270)°') "Vidéo de téléphone : enregistrée couchée, reconnue ($orientation)"
     Check (($script:vw -eq $windowBefore[0]) -and ($script:vh -eq $windowBefore[1])) 'Vidéo de téléphone : la fenêtre ne change pas pour une vidéo verticale'
     # Image affichée : portrait (720x1280), centrée ; on vise le centre de son quart haut gauche.
     $imageWidth = $script:vh * 720 / 1280
@@ -1035,7 +1104,7 @@ try {
     $sideAfter = Get-ColorName (Get-PixelColor ($script:vx + 20) $script:cy)
     Save-Shot '21-telephone-zoom.png'
     Check ($colorAfter -eq $colorBefore) "Vidéo de téléphone : zoom 200 % sur le point visé, la même zone reste sous le curseur ($colorBefore → $colorAfter)"
-    # LibVLC recadre l'image redressée (720x1280).
+    # Partie visible mesurée dans l'image redressée (720x1280).
     Check (Test-CropSize $crop 2.0 720 1280) "Vidéo de téléphone : recadrage à la forme de l'image redressée, ni bande étroite ni déformation ($(Format-Crop $crop), attendu $($script:expectedCrop))"
     Check (($topAfter -ne 'noir') -and ($sideAfter -eq 'noir')) "Vidéo de téléphone : l'image remplit la hauteur, seules les bandes latérales normales restent (haut : $topAfter, bord : $sideAfter)"
     Move-Mouse ($script:cx - 40) ($script:cy + 30); Start-Sleep -Milliseconds 500
@@ -1047,7 +1116,7 @@ try {
     else { Fail 'Vidéo de téléphone : mini-carte introuvable' }
     $mark = Get-LogMark
     Send-Key 'z'
-    Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) 'Vidéo de téléphone : retour à 100 %'
+    Check (Wait-Log $mark $Zoom100 3) 'Vidéo de téléphone : retour à 100 %'
 
     # ----- 8 ter. Vidéos 21:9 et 4:3 : fenêtre adaptée, zoom 125 à 300 %, quatre coins -----
     foreach ($case in @(@($wideClip, 1680, 720, '21:9'), @($classicClip, 960, 720, '4:3'))) {
@@ -1085,7 +1154,7 @@ try {
         }
         $mark = Get-LogMark
         Send-Key 'z'
-        Check (Wait-Log $mark 'recadrage supprimé \(zoom 100 %\)' 3) "$($label) : retour à 100 %"
+        Check (Wait-Log $mark $Zoom100 3) "$($label) : retour à 100 %"
     }
 
     # ----- 8 quater. Premier plan : un clic sur la vidéo ramène Ultimate Player devant une autre fenêtre -----

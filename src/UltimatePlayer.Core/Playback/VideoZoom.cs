@@ -11,6 +11,17 @@ public readonly record struct CropRect(int X, int Y, int Width, int Height)
 public readonly record struct ViewRect(double X, double Y, double Width, double Height);
 
 /// <summary>
+/// Vue zoomée, sous les deux formes que comprennent les moteurs :
+/// <list type="bullet">
+/// <item>agrandissement de l'image entière dans la zone d'affichage (mpv) : <see cref="Zoom"/> (1 = 100 %) et décalage
+/// <see cref="PanX"/> / <see cref="PanY"/> en fractions de la taille de l'image agrandie, centre de la zone pour origine
+/// (convention de video-pan-x/y de mpv : bord gauche = (zone − image) / 2 + PanX × image) ;</item>
+/// <item>recadrage (LibVLC) : <see cref="Visible"/>, partie visible en pixels de l'image redressée.</item>
+/// </list>
+/// </summary>
+public readonly record struct ZoomView(double Zoom, double PanX, double PanY, CropRect Visible);
+
+/// <summary>
 /// Orientation de l'image enregistrée, avec les noms d'EXIF (repris par LibVLC) : où se trouvent sa première ligne et sa
 /// première colonne dans l'image affichée. Les vidéos de téléphone sont souvent enregistrées couchées
 /// (<see cref="RightTop"/> ou <see cref="LeftBottom"/>) et affichées tournées.
@@ -311,6 +322,20 @@ public sealed class VideoZoom
     {
         var region = Visible();
         return ((region.Left + region.Right) / 2, (region.Top + region.Bottom) / 2);
+    }
+
+    /// <summary>Vue zoomée à transmettre au moteur ; null à 100 % (image entière, cadrage d'origine).</summary>
+    public ZoomView? View()
+    {
+        if (Crop() is not { } visible)
+        {
+            return null;
+        }
+
+        var image = ImageRect();
+        var panX = (image.X - ((_viewportWidth - image.Width) / 2)) / image.Width;
+        var panY = (image.Y - ((_viewportHeight - image.Height) / 2)) / image.Height;
+        return new ZoomView(Zoom, panX, panY, visible);
     }
 
     /// <summary>

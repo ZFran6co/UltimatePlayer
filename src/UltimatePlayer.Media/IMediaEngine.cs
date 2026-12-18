@@ -44,8 +44,8 @@ public sealed class MediaErrorEventArgs(string path, string message) : EventArgs
 }
 
 /// <summary>
-/// Moteur de lecture. La v1 n'en livre qu'un (LibVLC) ; l'interface permet d'en ajouter un autre
-/// sans toucher à l'interface utilisateur.
+/// Moteur de lecture : mpv (par défaut depuis la v0.5) ou LibVLC (moteur de secours), au choix dans les réglages,
+/// sans changer l'interface utilisateur.
 /// <para>
 /// Toutes les méthodes s'appellent depuis le thread d'interface et ne bloquent jamais : les appels au
 /// moteur natif sont exécutés sur un thread dédié. Tous les événements sont levés sur le thread d'interface,
@@ -54,6 +54,9 @@ public sealed class MediaErrorEventArgs(string path, string message) : EventArgs
 /// </summary>
 public interface IMediaEngine : IDisposable
 {
+    /// <summary>Nom du moteur, pour l'affichage et le journal (« mpv », « LibVLC »).</summary>
+    string Name { get; }
+
     /// <summary>Initialisation du moteur (une seule fois, au démarrage, en parallèle de l'analyse du dossier).</summary>
     Task InitializeAsync();
 
@@ -94,11 +97,11 @@ public interface IMediaEngine : IDisposable
     VideoGeometry? VideoGeometry { get; }
 
     /// <summary>
-    /// Zoom : affiche seulement cette zone de l'image source (« LxH+X+Y », pixels de la vidéo), à la place de l'image
-    /// entière ; null revient à l'image entière. Appliqué par la sortie vidéo, sans toucher au décodage. Les demandes
-    /// rapprochées sont fusionnées. Chaque ouverture de fichier repart de l'image entière.
+    /// Zoom de la vidéo : agrandissement et déplacement de l'image dans la zone d'affichage (mpv), ou recadrage (LibVLC) ;
+    /// null revient à l'image entière. Appliqué par la sortie vidéo, sans toucher au décodage. Les demandes rapprochées
+    /// sont fusionnées. Chaque ouverture de fichier repart de l'image entière.
     /// </summary>
-    void SetCrop(string? geometry);
+    void SetZoom(ZoomView? view);
 
     /// <summary>
     /// Miniature de l'image affichée (fichier PNG temporaire de la largeur demandée), pour la mini-carte du zoom ;

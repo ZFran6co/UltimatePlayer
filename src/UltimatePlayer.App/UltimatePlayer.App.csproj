@@ -46,6 +46,12 @@
     <None Include="..\..\LICENCES-TIERCES.txt" Link="LICENCES-TIERCES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- libmpv (moteur de lecture, récupérée par build/fetch-tools.ps1, jamais commitée) à côté de l'application. -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\tools\libmpv-2.dll')">
+    <None Include="..\..\tools\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\tools\libmpv-SOURCE.txt" Link="tools\libmpv-SOURCE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\tools\libmpv-SOURCE.txt')" />
+  </ItemGroup>
+
   <!-- FFmpeg et ffprobe (récupérés par build/fetch-tools.ps1, jamais commités) copiés dans tools\. -->
   <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\tools\ffmpeg.exe')">
     <None Include="..\..\tools\ffmpeg.exe;..\..\tools\ffprobe.exe" Link="tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

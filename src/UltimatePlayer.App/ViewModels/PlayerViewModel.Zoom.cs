@@ -11,7 +11,8 @@ namespace UltimatePlayer.App.ViewModels;
 
 /// <summary>
 /// Zoom de la vidéo à la souris (clic droit maintenu + molette), centré sur le curseur, 100 % au minimum.
-/// La sortie vidéo de LibVLC affiche une partie de l'image (recadrage) : le décodage n'est jamais relancé.
+/// Le modèle (<see cref="VideoZoom"/>) place l'image agrandie dans la zone d'affichage ; le moteur l'applique à sa sortie
+/// vidéo (mpv : agrandissement et déplacement ; LibVLC : recadrage), sans jamais relancer le décodage.
 /// </summary>
 public partial class PlayerViewModel
 {
@@ -362,7 +363,7 @@ public partial class PlayerViewModel
 
     private void ApplyCrop()
     {
-        _engine.SetCrop(_videoZoom.Crop()?.ToGeometry());
+        _engine.SetZoom(_videoZoom.View());
         IsVideoZoomed = _videoZoom.IsZoomed;
         var region = _videoZoom.Visible();
         MiniMapRectLeft = region.Left * MiniMapWidth;

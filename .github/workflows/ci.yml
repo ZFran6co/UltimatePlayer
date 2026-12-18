@@ -79,8 +79,10 @@ jobs:
           "numeric=$numeric" >> $env:GITHUB_OUTPUT
           Write-Host "Version : $version ($numeric)"
 
-      - name: FFmpeg (version figée, empreinte vérifiée)
+      - name: FFmpeg et libmpv (versions figées, empreintes vérifiées)
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: ./build/fetch-tools.ps1
 
       - name: Restauration (versions verrouillées)

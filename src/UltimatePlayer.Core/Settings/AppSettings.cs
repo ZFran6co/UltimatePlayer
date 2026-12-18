@@ -17,6 +17,16 @@ public enum DecodingMode
     Software,
 }
 
+/// <summary>Moteur de lecture (pris en compte au lancement suivant).</summary>
+public enum PlaybackEngine
+{
+    /// <summary>mpv (libmpv) : par défaut depuis la v0.5.</summary>
+    Mpv,
+
+    /// <summary>LibVLC 3 : moteur de secours (moteur unique jusqu'à la v0.4).</summary>
+    LibVlc,
+}
+
 public enum PreciseEncoder
 {
     /// <summary>NVENC si la carte NVIDIA l'accepte (vérifié au lancement de l'export), sinon libx264.</summary>
@@ -49,6 +59,9 @@ public sealed class AppSettings
     public AppTheme Theme { get; set; } = AppTheme.Dark;
 
     public DecodingMode Decoding { get; set; } = DecodingMode.Auto;
+
+    /// <summary>Moteur de lecture ; mpv par défaut, LibVLC en secours (aussi utilisé si mpv est absent).</summary>
+    public PlaybackEngine Engine { get; set; } = PlaybackEngine.Mpv;
 
     public PreciseEncoder PreciseEncoder { get; set; } = PreciseEncoder.Auto;
 

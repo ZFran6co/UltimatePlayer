@@ -36,9 +36,7 @@ public sealed class LibVlcEngine : IMediaEngine
     private readonly BlockingCollection<Action> _queue = new(new ConcurrentQueue<Action>());
     private readonly Thread _worker;
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly object _warmedGate = new();
-    private readonly HashSet<string> _warmed = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Queue<string> _warmedOrder = new();
+    private readonly FileCacheWarmer _warmer;
 
     private LibVLC? _libVlc;
     private MediaPlayer? _player;
@@ -63,11 +61,17 @@ public sealed class LibVlcEngine : IMediaEngine
         _ui = uiContext ?? throw new ArgumentNullException(nameof(uiContext));
         _logger = logger ?? NullLogger.Instance;
         _forwardVlcLog = Environment.GetEnvironmentVariable("ULTIMATEPLAYER_VLC_LOG") == "1";
+        _warmer = new FileCacheWarmer(_logger);
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "LibVLC" };
         _worker.Start();
     }
 
+    public string Name => "LibVLC";
+
     public bool IsInitialized => _ready.Task.IsCompletedSuccessfully;
+
+    /// <summary>Zoom par recadrage : LibVLC affiche seulement la partie visible de l'image.</summary>
+    public void SetZoom(Core.Playback.ZoomView? view) => SetCrop(view?.Visible.ToGeometry());
 
     public string? CurrentPath { get; private set; }
 
@@ -283,67 +287,8 @@ public sealed class LibVlcEngine : IMediaEngine
         });
     }
 
-    /// <summary>
-    /// Préparation d'un fichier voisin : ses premiers et derniers mégaoctets sont lus en arrière-plan pour que
-    /// l'ouverture suivante trouve le fichier dans le cache disque (l'index d'un MP4 ShadowPlay est souvent à la fin).
-    /// <para>
-    /// La version 0.1 demandait à LibVLC une pré-analyse (Media.Parse) puis libérait les plus anciennes ; libérer un
-    /// média de LibVLC 3 pendant son analyse peut corrompre sa mémoire. LibVLC n'intervient plus ici.
-    /// </para>
-    /// </summary>
-    public void Prepare(string path)
-    {
-        lock (_warmedGate)
-        {
-            if (_warmed.Contains(path))
-            {
-                return;
-            }
-
-            _warmed.Add(path);
-            _warmedOrder.Enqueue(path);
-            while (_warmedOrder.Count > 16)
-            {
-                _warmed.Remove(_warmedOrder.Dequeue());
-            }
-        }
-
-        _ = Task.Run(() => WarmUpFileCache(path));
-    }
-
-    private void WarmUpFileCache(string path)
-    {
-        const int Head = 4 * 1024 * 1024;
-        const int Tail = 2 * 1024 * 1024;
-        try
-        {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
-            var buffer = new byte[1 << 16];
-            var read = 0;
-            while (read < Head)
-            {
-                var count = stream.Read(buffer, 0, buffer.Length);
-                if (count <= 0)
-                {
-                    return;
-                }
-
-                read += count;
-            }
-
-            if (stream.Length > Head + Tail)
-            {
-                stream.Seek(-Tail, SeekOrigin.End);
-                while (stream.Read(buffer, 0, buffer.Length) > 0)
-                {
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _logger.Warn($"Préparation impossible ({ex.Message}) : {path}");
-        }
-    }
+    /// <summary>Préparation d'un fichier voisin (lecture anticipée pour le cache disque, sans LibVLC).</summary>
+    public void Prepare(string path) => _warmer.Prepare(path);
 
     public void Play()
     {

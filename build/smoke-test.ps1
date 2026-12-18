@@ -8,7 +8,7 @@
   3. Vérifie que le processus tourne, capture l'écran.
   4. Lance une seconde instance avec la photo : elle doit transmettre le fichier et se fermer (instance unique).
   5. Capture l'écran (photo affichée), ferme proprement l'application.
-  6. Contrôle le journal : ouverture journalisée, LibVLC initialisé, première image affichée, aucune erreur.
+  6. Contrôle le journal : ouverture journalisée, moteur mpv utilisé, première image affichée, aucune erreur.
   Les captures et le journal sont copiés dans OutDir (artefact de la CI).
 #>
 [CmdletBinding()]
@@ -112,7 +112,8 @@ if (Test-Path $logDir) {
     $log = Get-Content -Path (Join-Path $logDir 'UltimatePlayer.log') -Raw -Encoding UTF8
     Write-Host '----- Journal -----'
     Write-Host $log
-    foreach ($expected in @('Ouverture : ', 'LibVLC', 'Perf ouverture → première image')) {
+    # Le moteur livré est mpv (libmpv-2.dll) : le moteur de secours LibVLC ne doit pas avoir pris le relais.
+    foreach ($expected in @('Ouverture : ', 'Moteur de lecture : mpv.', 'Perf ouverture → première image')) {
         if ($log -notmatch [regex]::Escape($expected)) { $failures.Add("Journal : « $expected » absent.") }
     }
     if ($log -cmatch '\bERROR\b') { $failures.Add('Journal : au moins une erreur a été enregistrée.') }

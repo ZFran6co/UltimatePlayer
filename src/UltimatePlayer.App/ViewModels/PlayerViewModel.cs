@@ -85,6 +85,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
         _sortOrder = s.SortOrder;
         _theme = s.Theme;
         _decoding = s.Decoding;
+        _engineChoice = s.Engine;
         _preciseEncoder = s.PreciseEncoder;
         _showSeekButtons = s.ShowSeekButtons;
         _fitWindowToVideo = s.FitWindowToVideo;
@@ -147,6 +148,15 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     public IMediaEngine Engine => _engine;
 
     public string AppVersion { get; }
+
+    /// <summary>Moteur de lecture en service (« mpv » ou « LibVLC »).</summary>
+    public string EngineName => _engine.Name;
+
+    /// <summary>Moteur demandé dans les réglages (pris en compte au lancement suivant).</summary>
+    [ObservableProperty]
+    private Core.Settings.PlaybackEngine _engineChoice;
+
+    partial void OnEngineChoiceChanged(Core.Settings.PlaybackEngine value) => _settings.Update(s => s.Engine = value);
 
     public string LogFolder => AppPaths.LogDirectory;
 
@@ -377,7 +387,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     }
 
     private void ShowEngineFailure() =>
-        ShowError("Le moteur de lecture n'a pas pu démarrer", "Les bibliothèques LibVLC sont absentes ou endommagées : réinstallez Ultimate Player. Les photos restent consultables.", retry: false);
+        ShowError("Le moteur de lecture n'a pas pu démarrer", $"Le moteur {_engine.Name} est absent ou endommagé : réinstallez Ultimate Player, ou choisissez l'autre moteur dans les réglages. Les photos restent consultables.", retry: false);
 
     private async Task LoadFolderAsync(string folder, string openedFile)
     {

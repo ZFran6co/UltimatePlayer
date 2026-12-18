@@ -293,7 +293,7 @@
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0" Text="{Binding ElapsedText}" Style="{StaticResource ControlBarText}" FontSize="12" MinWidth="44"
                        VerticalAlignment="Bottom" Margin="4,0,10,1" AutomationProperties.AutomationId="ElapsedTime" />
-            <controls:SeekBar Grid.Column="1" Value="{Binding PositionSeconds}" Maximum="{Binding DurationSeconds}" SeekCommand="{Binding SeekToSecondsCommand}"
+            <controls:SeekBar Grid.Column="1" AutomationProperties.AutomationId="SeekBar" Value="{Binding PositionSeconds}" Maximum="{Binding DurationSeconds}" SeekCommand="{Binding SeekToSecondsCommand}"
                               Fill="{DynamicResource Brush.Accent}" IsEnabled="{Binding CanSeek}" />
             <TextBlock Grid.Column="2" Text="{Binding DurationText}" Style="{StaticResource ControlBarText}" FontSize="12" MinWidth="44" TextAlignment="Right"
                        Foreground="{StaticResource Brush.OnVideoSecondary}" VerticalAlignment="Bottom" Margin="10,0,4,1"
@@ -617,6 +617,15 @@
                 <RadioButton GroupName="Decoding" Style="{StaticResource Segment}" Content="Logiciel" IsChecked="{Binding Decoding, Converter={StaticResource EqualsTo}, ConverterParameter=Software}" />
               </WrapPanel>
               <TextBlock Text="S'applique au prochain fichier ouvert." Style="{StaticResource Text.Caption}" />
+              <TextBlock Text="Moteur de lecture" Style="{StaticResource SettingLabel}" Margin="0,12,0,6" />
+              <WrapPanel>
+                <RadioButton GroupName="Engine" Style="{StaticResource Segment}" Content="mpv (recommandé)" IsChecked="{Binding EngineChoice, Converter={StaticResource EqualsTo}, ConverterParameter=Mpv}" />
+                <RadioButton GroupName="Engine" Style="{StaticResource Segment}" Content="LibVLC (secours)" IsChecked="{Binding EngineChoice, Converter={StaticResource EqualsTo}, ConverterParameter=LibVlc}" />
+              </WrapPanel>
+              <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap">
+                <Run Text="Pris en compte au prochain lancement. Moteur en service :" />
+                <Run Text="{Binding EngineName, Mode=OneWay}" FontWeight="SemiBold" />
+              </TextBlock>
 
               <TextBlock Text="Cut" Style="{StaticResource Text.Section}" />
               <TextBlock Text="Encodeur du mode précis" Style="{StaticResource SettingLabel}" Margin="0,0,0,6" />
@@ -637,7 +646,9 @@
                 <Run Text="Ultimate Player" FontWeight="SemiBold" />
                 <Run Text="{Binding AppVersion, Mode=OneWay}" />
                 <LineBreak />
-                <Run Text="Lecture : LibVLC (VideoLAN). Cut : FFmpeg (licence GPL)." />
+                <Run Text="Lecture :" />
+                <Run Text="{Binding EngineName, Mode=OneWay}" />
+                <Run Text="(licence LGPL). Cut : FFmpeg (licence GPL)." />
               </TextBlock>
             </StackPanel>
           </ScrollViewer>
