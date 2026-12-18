@@ -72,7 +72,7 @@
       <StackPanel>
         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
           <TextBlock Text="&#xE783;" Style="{StaticResource Text.Glyph}" FontSize="22" Foreground="{DynamicResource Brush.Warning}" Margin="0,0,12,0" />
-          <TextBlock Text="{Binding ErrorTitle}" Style="{StaticResource Text.Title}" FontSize="18" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ErrorTitle}" Style="{StaticResource Text.Title}" FontSize="18" VerticalAlignment="Center" AutomationProperties.AutomationId="ErrorTitle" />
         </StackPanel>
         <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Caption}" Margin="0,0,0,8" TextTrimming="CharacterEllipsis" />
         <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource Text.Body}" Margin="0,0,0,18" />
@@ -650,6 +650,22 @@
                 <Run Text="{Binding EngineName, Mode=OneWay}" />
                 <Run Text="(licence LGPL). Cut : FFmpeg (licence GPL)." />
               </TextBlock>
+
+              <TextBlock Text="Mises à jour" Style="{StaticResource Text.Section}" />
+              <TextBlock Text="{Binding UpdateStatus}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,8"
+                         AutomationProperties.AutomationId="UpdateStatus" />
+              <ProgressBar Height="4" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Margin="0,0,0,10"
+                           Foreground="{DynamicResource Brush.Accent}" Background="{DynamicResource Brush.SurfaceAlt}" BorderThickness="0"
+                           Visibility="{Binding IsUpdateProgressVisible, Converter={StaticResource BoolToVisibility}}" />
+              <WrapPanel>
+                <Button Content="Vérifier les mises à jour" Style="{StaticResource TextButton}" Command="{Binding CheckForUpdatesCommand}" Margin="0,0,8,8"
+                        Focusable="False" AutomationProperties.AutomationId="CheckUpdatesButton" />
+                <Button Content="Mettre à jour maintenant" Style="{StaticResource AccentButton}" Command="{Binding InstallUpdateCommand}" Margin="0,0,8,8"
+                        Focusable="False" AutomationProperties.AutomationId="InstallUpdateButton"
+                        Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVisibility}}" />
+              </WrapPanel>
+              <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap"
+                         Text="Source : releases GitHub d'Ultimate Player. L'installateur n'est lancé que si son empreinte SHA-256 correspond ; vos réglages sont conservés." />
             </StackPanel>
           </ScrollViewer>
         </DockPanel>

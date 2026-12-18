@@ -12,7 +12,18 @@ FFmpeg 7.1.1 (ffmpeg.exe et ffprobe.exe, dans le dossier tools\)
   Code source correspondant de FFmpeg 7.1.1 : https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz
   Sur simple demande (ticket du dépôt), une copie du code source correspondant est fournie.
 
-LibVLC 3.0.24 (dossier libvlc\, paquet NuGet VideoLAN.LibVLC.Windows 3.0.24)
+libmpv (libmpv-2.dll, moteur de lecture par défaut depuis la version 0.5)
+  Licence : GNU LGPL version 2.1 ou ultérieure pour mpv ; FFmpeg y est lié statiquement sous GNU LGPL version 3, ainsi
+  que des bibliothèques compatibles (libplacebo, libass, dav1d, etc.). Compilation dite « LGPL », qui exclut les
+  composants incompatibles avec la LGPL. Bibliothèque chargée dynamiquement, non modifiée, remplaçable par l'utilisateur.
+  Compilation utilisée : https://github.com/zhongfly/mpv-winbuild (GitHub Actions publiques, d'après
+    https://github.com/shinchiro/mpv-winbuild-cmake ; correctif « compile-lgpl-libmpv »). Le fichier exact (nom,
+    empreinte SHA-256) est indiqué dans tools\libmpv-SOURCE.txt, livré avec l'application.
+  Code source : mpv https://github.com/mpv-player/mpv (le nom du fichier indique le commit, « git-xxxxxxx »),
+    FFmpeg https://github.com/FFmpeg/FFmpeg, scripts de compilation ci-dessus.
+  Sur simple demande (ticket du dépôt), une copie du code source correspondant est fournie.
+
+LibVLC 3.0.24 (dossier libvlc\, paquet NuGet VideoLAN.LibVLC.Windows 3.0.24 ; moteur de secours)
   Licence : GNU LGPL version 2.1 ou ultérieure ; certains modules sont sous GPL version 2 ou ultérieure.
   Bibliothèques chargées dynamiquement, non modifiées.
   Code source : https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz

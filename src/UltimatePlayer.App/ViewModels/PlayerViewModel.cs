@@ -58,6 +58,9 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     private FolderWatcher? _watcher;
     private bool _videoAttached;
     private PendingOpen? _pendingOpen;
+    private static readonly TimeSpan FirstFrameDeadline = TimeSpan.FromSeconds(15);
+    private DispatcherDelayTimer? _firstFrameWatchdog;
+    private bool _firstFrameSeen;
     private bool _engineFailed;
     private bool _softwareForCurrent;
     private TimeSpan _lastPosition;
@@ -137,6 +140,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
         _ = WatchEngineInitializationAsync();
         UpdatePins();
+        AnnounceCompletedUpdate();
     }
 
     /// <summary>Plein écran demandé (double-clic, touche F, bouton) : la fenêtre bascule.</summary>
@@ -678,6 +682,30 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
             StartTime: start,
             ExtraOptions: extra);
         _engine.Open(item.Path, options);
+        WatchFirstFrame(item.Path);
+    }
+
+    /// <summary>
+    /// Surveillance de la première image : si le moteur n'a rien affiché au bout de <see cref="FirstFrameDeadline"/> (et
+    /// n'a signalé aucune erreur), un message l'explique au lieu de laisser un écran noir, avec le journal pour comprendre.
+    /// </summary>
+    private void WatchFirstFrame(string path)
+    {
+        _firstFrameSeen = false;
+        _firstFrameWatchdog ??= new DispatcherDelayTimer();
+        _firstFrameWatchdog.Start(FirstFrameDeadline, () =>
+        {
+            if (_firstFrameSeen || HasError || !IsMediaMode || !PathComparison.AreSame(_engine.CurrentPath, path))
+            {
+                return;
+            }
+
+            _logger.Warn($"Aucune image ni son après {FirstFrameDeadline.TotalSeconds:0} s (moteur {_engine.Name}, état {_engine.State}) : {path}");
+            ShowError(
+                "La lecture ne démarre pas",
+                $"Le moteur de lecture ({_engine.Name}) n'a rien affiché après {FirstFrameDeadline.TotalSeconds:0} secondes. Réessayez, passez au fichier suivant ou essayez le décodage logiciel. Le détail est dans le journal.",
+                retry: !_softwareForCurrent);
+        });
     }
 
     private void ShowEmpty(string? message)
@@ -793,6 +821,8 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
 
     private void OnEngineFirstFrame(object? sender, EventArgs e)
     {
+        _firstFrameSeen = true;
+        _firstFrameWatchdog?.Stop();
         // Le volume et la sourdine sont réappliqués : la sortie audio est recréée à chaque média.
         // La vitesse, elle, appartient au lecteur et a été donnée à l'ouverture : la renvoyer ici ne ferait que
         // déclencher un recalage inutile.
@@ -839,6 +869,7 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
     private void OnEngineError(object? sender, MediaErrorEventArgs e)
     {
         _hold.Cancel();
+        _firstFrameWatchdog?.Stop();
         _logger.Error($"Lecture impossible ({e.Message}) : {e.Path}");
         var hint = _softwareForCurrent
             ? "Le fichier est peut-être endommagé, incomplet ou dans un format non pris en charge."

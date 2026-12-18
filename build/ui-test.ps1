@@ -160,6 +160,7 @@ $logDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Ulti
 $logFile = Join-Path $logDir 'UltimatePlayer.log'
 Remove-Item -Recurse -Force $logDir -ErrorAction SilentlyContinue
 $env:ULTIMATEPLAYER_PERF_LOG = '1'
+$env:ULTIMATEPLAYER_UPDATE_DRYRUN = '1' # mises à jour : téléchargement et vérification réels, installateur jamais lancé
 $env:ULTIMATEPLAYER_VLC_LOG = '1' # avertissements et erreurs de LibVLC dans le journal (diagnostic)
 
 function Read-LogFrom([long] $offset) {
@@ -630,7 +631,9 @@ try {
         }
         Write-Host "::notice::Synchro aux changements de vitesse : $pairs mesures, écart d'avancée son/image maximal $([math]::Round($worstGap * 1000)) ms, écart A/V maximal $worstSync ms"
         Check ($pairs -ge 8) "Vitesse : positions du son et de l'image relevées à chaque changement ($pairs)"
-        Check (($worstGap -le 0.12) -and ($worstSync -le 100)) "Vitesse : le son avance avec l'image à chaque changement, sans trou ($([math]::Round($worstGap * 1000)) ms, A/V $worstSync ms)"
+        # Le tampon de sortie audio de mpv (environ 0,2 s) est joué à l'ancienne vitesse : un écart de cet ordre est
+        # normal ; l'ancien silence (relance de la piste avec LibVLC) aurait donné environ une seconde.
+        Check (($worstGap -le 0.25) -and ($worstSync -le 100)) "Vitesse : le son avance avec l'image à chaque changement, sans trou ($([math]::Round($worstGap * 1000)) ms, A/V $worstSync ms)"
     }
 
     # ----- 5. Vitesses : clavier, puis bouton « x1 » de la barre -----
@@ -811,10 +814,12 @@ try {
         $iteration = 0
         foreach ($remaining in @(2.0, 1.0, 0.5)) {
             Wake-Hud
-            $bar = (Find-Element 'SeekBar').Current.BoundingRectangle
             $target = 10.0 - $remaining - 0.5
-            Click-Left ([int]($bar.X + $bar.Width * $target / 10.0)) ([int]($bar.Y + $bar.Height - 9))
-            if ($iteration -gt 0) { Start-Sleep -Milliseconds 150; Send-Key ' ' } # après la fin, mpv attend en pause
+            $seekBar = Find-Element 'SeekBar'
+            if ($null -eq $seekBar) { Fail 'Pause près de la fin : barre de progression introuvable'; break }
+            $seekBar.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($target)
+            Start-Sleep -Milliseconds 200
+            if ($iteration -gt 0) { Send-Key ' ' } # après la fin, mpv attend en pause : on relance
             $iteration++
             Start-Sleep -Milliseconds 500
             $mark = Get-LogMark
@@ -855,6 +860,8 @@ try {
         Move-Mouse ($script:cx - 40) ($script:cy + 30); Start-Sleep -Milliseconds 400
     }
     Wake-Hud
+    $errorTitle = Get-Name 'ErrorTitle'
+    Write-Host "::notice::Avant le zoom : HUD affiché = $(Test-Shown 'QuickMenuButton'), message d'erreur = « $errorTitle »"
     $mark = Get-LogMark
     Zoom-At ($script:cx - 250) $script:cy 2
     $crop = Get-LastCrop $mark
@@ -1223,6 +1230,35 @@ try {
     Check (($null -ne $message) -and ($message.Current.Name -like 'Associations préparées*')) 'Associations : message clair après le clic'
     Check (($null -ne $summary) -and ($summary.Current.Name -notlike '*tous ses types*')) 'Associations : pas de fausse réussite (Windows n''a rien confirmé sur le runner)'
     Save-Shot '12-lecteur-par-defaut.png'
+
+    # ----- 10 bis. Mises à jour (réglages, sous « À propos ») : vraie requête à GitHub, essai à blanc -----
+    Check (($null -ne (Find-Element 'CheckUpdatesButton')) -and ($null -ne (Find-Element 'UpdateStatus'))) 'Mises à jour : section présente dans les réglages, avec « Vérifier les mises à jour »'
+    $mark = Get-LogMark
+    Invoke-Element 'CheckUpdatesButton'
+    $status = ''
+    for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; $status = Get-Name 'UpdateStatus'; if ($status -and $status -notlike 'Recherche en cours*') { break } }
+    Write-Host "::notice::Mises à jour : « $status »"
+    $ciBuild = (Read-LogFrom 0) -match "Démarrage d'Ultimate Player 0\.0\.0-"
+    if ($status -like 'Erreur de connexion*') {
+        Write-Host '::warning::Mises à jour : GitHub injoignable depuis le runner, vérification non concluante.'
+    }
+    elseif ($ciBuild) {
+        # Version de CI (0.0.0-ci.N) : toute version publiée est plus récente.
+        Check ($status -like 'Mise à jour disponible : version *') "Mises à jour : nouvelle version trouvée ($status)"
+        Check ($null -ne (Find-Element 'InstallUpdateButton')) 'Mises à jour : bouton « Mettre à jour maintenant » affiché'
+        $mark = Get-LogMark
+        Invoke-Element 'InstallUpdateButton'
+        $verified = Wait-Log $mark 'téléchargé et vérifié \(SHA-256 [0-9a-f]{64}\)' 180
+        $dry = Wait-Log $mark 'essai à blanc, installateur .* vérifié, non lancé' 10
+        $status = Get-Name 'UpdateStatus'
+        Write-Host "::notice::Mises à jour : « $status »"
+        Check ($verified -and $dry) 'Mises à jour : installateur publié téléchargé, taille et empreinte SHA-256 vérifiées (installation non lancée : essai à blanc)'
+        Check ($status -like 'Préparation de l''installation*') "Mises à jour : état affiché ($status)"
+    }
+    else {
+        Check (($status -like '*déjà à jour*') -or ($status -like 'Mise à jour disponible*')) "Mises à jour : réponse claire ($status)"
+    }
+    Save-Shot '23-mises-a-jour.png'
     Get-Process -Name 'SystemSettings' -ErrorAction SilentlyContinue | Where-Object { $settingsBefore -notcontains $_.Id } | Stop-Process -Force -ErrorAction SilentlyContinue
     Send-Key '{ESC}'; Start-Sleep -Milliseconds 400
 

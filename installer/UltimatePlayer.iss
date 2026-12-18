@@ -204,5 +204,13 @@ Root: HKA; Subkey: "Software\UltimatePlayer\Capabilities\FileAssociations"; Valu
 
 [Run]
 Filename: "{app}\UltimatePlayer.exe"; Description: "Lancer Ultimate Player"; Flags: nowait postinstall skipifsilent unchecked
+; Mise à jour depuis l'application (installation silencieuse avec /relaunch=1) : relance de la nouvelle version.
+Filename: "{app}\UltimatePlayer.exe"; Flags: nowait; Check: RelaunchRequested
 
 ; Désinstallation : les réglages (%APPDATA%\UltimatePlayer) et les journaux (%LOCALAPPDATA%\UltimatePlayer) sont conservés.
+
+[Code]
+function RelaunchRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;

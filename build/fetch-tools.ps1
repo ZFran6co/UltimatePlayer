@@ -91,9 +91,10 @@ finally {
 # Cette source ne garde ses fichiers que 30 jours : la compilation est épinglée ici (release, fichier, empreinte). Si elle
 # a disparu, la compilation LGPL la plus récente est prise et son nom et son empreinte sont signalés en avertissement,
 # pour mettre à jour l'épinglage après examen. Une empreinte épinglée qui ne correspond pas fait toujours échouer.
-$MpvRelease = ''
-$MpvAsset = ''
-$MpvSha256 = ''
+# mpv v0.42.0-289-gaf46702b0, FFmpeg N-130238-gbd505dec2 (compilation du 18/12/2026, examinée : libmpv-2.dll seule, 98,6 Mo).
+$MpvRelease = '2026-12-18-af46702b05'
+$MpvAsset = 'mpv-dev-lgpl-x86_64-20261218-git-af46702b05.7z'
+$MpvSha256 = '250c39f30a5d6ac61b0a962936dfe34661c867790eb5263b6a0d039b3afdb504'
 
 function Find-LatestLgplMpv {
     $headers = @{ 'User-Agent' = 'UltimatePlayer-build'; 'Accept' = 'application/vnd.github+json' }

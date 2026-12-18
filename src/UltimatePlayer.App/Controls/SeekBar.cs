@@ -1,5 +1,8 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Input;
 using System.Windows.Media;
 using UltimatePlayer.Core.Playback;
@@ -209,5 +212,44 @@ public sealed class SeekBar : FrameworkElement
     {
         brush.Freeze();
         return brush;
+    }
+
+    /// <summary>Accessibilité (lecteurs d'écran, UI Automation) : position lisible et réglable en secondes.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new SeekBarAutomationPeer(this);
+
+    private sealed class SeekBarAutomationPeer(SeekBar owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
+    {
+        private SeekBar Bar => (SeekBar)Owner;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+
+        protected override string GetClassNameCore() => nameof(SeekBar);
+
+        protected override string GetNameCore() => "Position de lecture";
+
+        public override object? GetPattern(PatternInterface patternInterface) =>
+            patternInterface == PatternInterface.RangeValue ? this : base.GetPattern(patternInterface);
+
+        public double Value => Bar.Value;
+
+        public double Minimum => 0;
+
+        public double Maximum => Bar.Maximum;
+
+        public double SmallChange => 1;
+
+        public double LargeChange => 10;
+
+        public bool IsReadOnly => !Bar.IsEnabled || Bar.Maximum <= 0;
+
+        public void SetValue(double value)
+        {
+            if (IsReadOnly)
+            {
+                throw new ElementNotEnabledException();
+            }
+
+            Bar.Seek(Math.Clamp(value, 0, Bar.Maximum));
+        }
     }
 }

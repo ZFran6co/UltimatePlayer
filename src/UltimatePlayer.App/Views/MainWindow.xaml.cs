@@ -46,6 +46,7 @@ public partial class MainWindow : Window
         _vm.MinimizeRequested += (_, _) => WindowState = WindowState.Minimized;
         _vm.VideoShapeKnown += (_, aspect) => Dispatcher.BeginInvoke(() => FitWindowToVideo(aspect));
         _vm.CloseRequested += (_, _) => Close();
+        _vm.UpdateInstallStarted += (_, _) => Close(); // l'installateur remplace l'application puis la relance
 
         SourceInitialized += OnSourceInitialized;
         Loaded += OnLoaded;
