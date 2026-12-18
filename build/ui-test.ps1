@@ -17,7 +17,7 @@
        retour à 100 % au fichier suivant ; le clic droit simple masque toujours le HUD.
     7. Plein écran : barre de fenêtre en haut de l'écran (nom du clip, Réduire, Quitter le plein écran), zoom sans bandes.
     8. Vidéo verticale : zoom sans déformation.
-    9. Décodage réel d'un échantillon de chaque conteneur vidéo déclaré (première image affichée par LibVLC).
+    9. Décodage réel d'un échantillon de chaque conteneur vidéo déclaré (première image affichée par le moteur).
    10. Bouton « Définir Ultimate Player comme lecteur par défaut » : associations écrites dans HKCU, message affiché.
    11. Fermeture par la croix de la barre de fenêtre en plein écran.
   Ajouts de la version 0.4 : fenêtre adaptée à la forme de la vidéo, nouvelle barre (volume et pourcentage, commandes
@@ -812,14 +812,15 @@ try {
         $inv = [Globalization.CultureInfo]::InvariantCulture
         $syncPattern = 'synchro \(([^)]*)\) : image ([\d.]+) s, son ([\d.]+) s'
         $iteration = 0
-        foreach ($remaining in @(2.0, 1.0, 0.5)) {
+        foreach ($remaining in @(5.0, 2.0, 1.0, 0.5)) {
             Wake-Hud
-            $target = 10.0 - $remaining - 0.7
+            $goal = 10.0 - $remaining # position de la pause
+            $target = $goal - 1.0
             $seekBar = Find-Element 'SeekBar'
             if ($null -eq $seekBar) { Fail 'Pause près de la fin : barre de progression introuvable'; break }
             $mark = Get-LogMark
-            $seekBar.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($target)
-            $pauseAt = (Get-Date).AddMilliseconds(700)
+            $range = $seekBar.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
+            $range.SetValue($target)
             if ($iteration -gt 0) {
                 # Clip terminé : le déplacement par la barre relance la lecture à la position choisie, pas au début.
                 $restarted = Wait-Log $mark 'synchro \(reprise\)' 2
@@ -828,15 +829,22 @@ try {
                 Check ($restarted -and ($restartAt -ge $target - 0.3)) "Après la fin : déplacement à $target s par la barre, lecture reprise à cet endroit ($restartAt s) et non au début"
             }
             $iteration++
-            $wait = ($pauseAt - (Get-Date)).TotalMilliseconds
-            if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
+            # Pause quand la barre de progression (position du moteur, toutes les 80 ms) atteint le point voulu : le délai
+            # entre le déplacement et la reprise varie trop sur le runner pour une attente fixe.
+            $deadline = (Get-Date).AddSeconds(3)
+            while (((Get-Date) -lt $deadline) -and ($range.Current.Value -lt $goal - 0.1)) { Start-Sleep -Milliseconds 15 }
             $mark = Get-LogMark
             Send-Key ' ' # pause
             Start-Sleep -Milliseconds 900
-            $entries = [regex]::Matches((Read-LogFrom $mark), $syncPattern)
+            $pauseLog = Read-LogFrom $mark
+            $entries = [regex]::Matches($pauseLog, $syncPattern)
             $atPause = $entries | Where-Object { $_.Groups[1].Value -eq 'pause' } | Select-Object -First 1
             $later = $entries | Where-Object { $_.Groups[1].Value -like 'pause, 0,5 s*' } | Select-Object -First 1
-            if (($null -eq $atPause) -or ($null -eq $later)) { Fail "Pause à $remaining s de la fin : positions du son non relevées"; continue }
+            if (($null -eq $atPause) -or ($null -eq $later)) {
+                Fail "Pause à $remaining s de la fin : positions du son non relevées"
+                ($pauseLog -split "`r?`n" | Where-Object { $_ -match 'synchro|fin du fichier|déplacement' }) | Select-Object -First 6 | ForEach-Object { Write-Host "     $_" }
+                continue
+            }
             $videoAtPause = [double]::Parse($atPause.Groups[2].Value, $inv); $audioAtPause = [double]::Parse($atPause.Groups[3].Value, $inv)
             $audioLater = [double]::Parse($later.Groups[3].Value, $inv); $videoLater = [double]::Parse($later.Groups[2].Value, $inv)
             Write-Host "::notice::Pause à $([math]::Round(10 - $videoAtPause, 2)) s de la fin : son $audioAtPause → $audioLater s en 0,5 s, image $videoAtPause → $videoLater s"
@@ -874,7 +882,7 @@ try {
     Zoom-At ($script:cx - 250) $script:cy 2
     $crop = Get-LastCrop $mark
     $indicator = Find-Element 'ZoomIndicator'
-    Check ($null -ne $crop) 'Zoom : clic droit maintenu + molette vers le haut agrandit l''image (recadrage appliqué par LibVLC)'
+    Check ($null -ne $crop) 'Zoom : clic droit maintenu + molette vers le haut agrandit l''image (zone visible appliquée par le moteur)'
     Check (($null -ne $indicator) -and ($indicator.Current.Name -eq 'Zoom 150 %')) "Zoom : indicateur « Zoom 150 % » ($(if ($indicator) { $indicator.Current.Name }))"
     Check (Test-CropSize $crop 1.5 1280 720) "Zoom 150 % : la partie visible remplit toute la zone (recadrage $(Format-Crop $crop), attendu $($script:expectedCrop))"
     if ($null -ne $crop) {
