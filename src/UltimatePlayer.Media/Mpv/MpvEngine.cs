@@ -410,6 +410,13 @@ public sealed class MpvEngine : IMediaEngine
     {
         var target = (long)Math.Max(0, position.TotalMilliseconds);
         Position = TimeSpan.FromMilliseconds(target);
+        if (State == MediaState.Ended)
+        {
+            // Après la fin, mpv (keep-open) attend en pause sur la dernière image : le déplacement le ramène dans le
+            // fichier, toujours en pause. « Lecture » reprendra donc à la position demandée, et non au début.
+            SetState(MediaState.Paused);
+        }
+
         if (Interlocked.Exchange(ref _pendingSeekMs, target) >= 0)
         {
             return; // Un déplacement est déjà en file : il prendra la dernière cible.

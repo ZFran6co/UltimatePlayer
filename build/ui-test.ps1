@@ -814,14 +814,22 @@ try {
         $iteration = 0
         foreach ($remaining in @(2.0, 1.0, 0.5)) {
             Wake-Hud
-            $target = 10.0 - $remaining - 0.5
+            $target = 10.0 - $remaining - 0.7
             $seekBar = Find-Element 'SeekBar'
             if ($null -eq $seekBar) { Fail 'Pause près de la fin : barre de progression introuvable'; break }
+            $mark = Get-LogMark
             $seekBar.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue($target)
-            Start-Sleep -Milliseconds 200
-            if ($iteration -gt 0) { Send-Key ' ' } # après la fin, mpv attend en pause : on relance
+            $pauseAt = (Get-Date).AddMilliseconds(700)
+            if ($iteration -gt 0) {
+                # Clip terminé : le déplacement par la barre relance la lecture à la position choisie, pas au début.
+                $restarted = Wait-Log $mark 'synchro \(reprise\)' 2
+                $restart = [regex]::Match((Read-LogFrom $mark), 'synchro \(reprise\) : image ([\d.]+) s')
+                $restartAt = if ($restart.Success) { [double]::Parse($restart.Groups[1].Value, $inv) } else { -1 }
+                Check ($restarted -and ($restartAt -ge $target - 0.3)) "Après la fin : déplacement à $target s par la barre, lecture reprise à cet endroit ($restartAt s) et non au début"
+            }
             $iteration++
-            Start-Sleep -Milliseconds 500
+            $wait = ($pauseAt - (Get-Date)).TotalMilliseconds
+            if ($wait -gt 0) { Start-Sleep -Milliseconds ([int]$wait) }
             $mark = Get-LogMark
             Send-Key ' ' # pause
             Start-Sleep -Milliseconds 900

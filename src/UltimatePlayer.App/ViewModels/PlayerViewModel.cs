@@ -1007,11 +1007,14 @@ public sealed partial class PlayerViewModel : ObservableObject, IPlaybackSpeedTa
             position = duration;
         }
 
+        // Déplacement après la fin du clip : la lecture reprend à la position choisie (état lu avant le déplacement,
+        // que le moteur peut changer).
+        var ended = _engine.State == MediaState.Ended;
         _engine.Seek(position);
         _lastPosition = position;
         PositionSeconds = position.TotalSeconds;
         ElapsedText = TimeFormat.Clock(position, duration);
-        if (_engine.State == MediaState.Ended)
+        if (ended)
         {
             _engine.Play();
         }

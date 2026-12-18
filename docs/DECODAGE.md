@@ -1,4 +1,29 @@
-# Décodage (LibVLC)
+# Décodage et moteurs de lecture
+
+## Moteur par défaut : mpv (depuis la v0.5)
+
+Ultimate Player lit les vidéos et les sons avec **mpv** (bibliothèque libmpv-2.dll, compilation LGPL, voir `LICENCES-TIERCES.txt`). LibVLC 3 reste livré comme **moteur de secours** : Réglages, Décodage, « Moteur de lecture » (pris en compte au lancement suivant). Si libmpv manque ou ne se charge pas, LibVLC prend le relais tout seul et le journal l'indique (`Moteur mpv indisponible (…) : moteur de secours LibVLC utilisé`).
+
+**Pourquoi ce changement.** Trois défauts de la v0.4 viennent de la conception audio de LibVLC 3, établie dans son code :
+
+1. **Retour de x2 à x1 : environ une seconde de silence.** LibVLC remet le son à la sortie audio jusqu'à 2 s avant son heure (`AOUT_MAX_PREPARE_TIME`), déjà étiré à l'ancienne vitesse. La v0.3 relançait la piste audio pour jeter ce son ; le son déjà lu par le démultiplexeur était alors perdu, d'où le silence.
+2. **Pause juste avant la fin du clip : le son continue, puis silence à la reprise.** À la fin du fichier, LibVLC attend que tout le son préparé (jusqu'à 2 s) soit joué : `aout_DecFlush(aout, wait=true)` garde la sortie audio verrouillée pendant un `Sleep` de la durée restante (sortie WASAPI). La pause demande ce même verrou : elle n'est appliquée qu'après, quand le son est fini ; à la reprise, il n'en reste plus pour la dernière seconde d'image. Les deux défauts ont donc la même origine (le son préparé longtemps à l'avance), mais deux mécanismes différents.
+3. **Zoom : bandes et bandes étroites sur certains PC.** Le zoom passait par le recadrage de LibVLC, dont le comportement dépend du chemin de décodage (matériel ou logiciel) et de l'orientation.
+
+**Avec mpv :**
+
+- la vitesse change au fil de l'eau : le son n'est ni relancé, ni vidé, ni repositionné. Seul le petit tampon de sortie (environ 0,2 s) est joué à l'ancienne vitesse ; la CI mesure, à chaque changement, l'avance du son et celle de l'image (écart d'environ 0,1 s, aucun trou) ;
+- la pause arrête la sortie audio aussitôt, même à quelques centaines de millisecondes de la fin ; la reprise repart au même instant (mesuré par la CI à 2 s, 1 s et 0,5 s de la fin) ;
+- le zoom agrandit l'image entière et la déplace dans la zone d'affichage (`video-zoom`, `video-pan-x/y`), après rotation et quel que soit le décodage : mpv ne dessine que ce qui est visible ;
+- l'image par image est exacte dans les deux sens (`frame-step`, `frame-back-step`).
+
+**Réglages de mpv** (`MpvEngine`) : aucun fichier de configuration, script, raccourci ou affichage propre à mpv (`config=no`, `load-scripts=no`, `osc=no`, `input-default-bindings=no`…) ; fin de fichier : dernière image affichée, lecture en pause (`keep-open=yes`), Ultimate Player décide de la suite ; décodage matériel `hwdec=auto-safe` (ou `no` en décodage logiciel) ; sortie audio WASAPI, avec `null` en dernier recours (aucun périphérique : l'horloge audio continue). La pause, état global de mpv, est fixée avant chaque ouverture puis confirmée quand mpv annonce le fichier chargé : la lecture ne démarre que lorsque le média est prêt.
+
+**Journal des performances** (Réglages, Diagnostic) : chaque changement de vitesse, pause et reprise écrit les positions de l'image et du son et l'écart de synchronisation mesurés par mpv, par exemple `Perf moteur : synchro (pause) : image 8.032 s, son 8.051 s, écart A/V 19 ms, vitesse 1x, pause yes`.
+
+Les sections suivantes décrivent le moteur de secours LibVLC.
+
+# Moteur de secours : LibVLC
 
 ## Configuration actuelle
 
@@ -27,7 +52,7 @@ Options par média :
 | GIF animé | `:demux=avformat`, `:input-repeat=65535` (boucle sans réouverture) |
 | Reprise après erreur | `:start-time=<s>` (une seconde avant la position atteinte) |
 
-## Changement de vitesse
+## Changement de vitesse (LibVLC)
 
 **Symptôme (v0.1)** : après un changement de vitesse (2x puis retour à 1x, 1x → 0,5x…), le son se déforme ou se coupe pendant une demi-seconde à une seconde, comme un « recalibrage ».
 
@@ -55,7 +80,7 @@ Côté application, la v0.1 n'appliquait la vitesse qu'une fois par changement, 
 
 Le journal des performances écrit chaque changement : `Perf moteur : vitesse 2x appliquée, son relancé (position inchangée)`, et chaque repositionnement demandé par l'utilisateur : `Perf moteur : déplacement à … ms`. Le test d'interface de la CI vérifie qu'aucun repositionnement n'a lieu pendant les maintiens répétés et les changements de vitesse. Une suppression complète de tout effet sonore demanderait une sortie audio à faible latence propre à l'application, ou LibVLC 4, dont l'horloge a été réécrite mais qui n'existe pas encore en version stable.
 
-## Image par image
+## Image par image (LibVLC ; exacte avec mpv)
 
 Alt+→ et Alt+← (vidéo seulement) mettent la lecture en pause puis déplacent d'une image.
 
@@ -66,7 +91,7 @@ Alt+→ et Alt+← (vidéo seulement) mettent la lecture en pause puis déplacen
   Le recul change donc bien d'image, d'environ une image, mais pas toujours exactement de la précédente ; juste après un recul, le premier Alt+→ peut ne rien changer à l'écran (la sortie vidéo demande l'image avant que le décodeur l'ait produite). Un recul exact demanderait un autre moteur de lecture : mpv sait reculer d'une image exactement (voir la proposition dans `docs/STATUT.md`).
 - Le relâchement d'Alt n'ouvre plus le menu système de Windows (qui aurait ensuite capté les touches) ; Alt+Espace l'ouvre toujours.
 
-## Vidéos tournées (téléphones)
+## Vidéos tournées (téléphones, LibVLC ; mpv les redresse lui-même)
 
 Les téléphones enregistrent souvent l'image couchée et indiquent dans le fichier qu'il faut la tourner d'un quart de tour. LibVLC l'affiche redressée, mais le recadrage du zoom se donne dans l'image telle qu'elle est enregistrée. Avant la v0.4, le zoom ignorait cette consigne : pour une vidéo de téléphone, la partie recadrée n'avait pas la forme de l'image affichée, d'où une image réduite à une bande étroite et une mini-carte décalée. Le zoom lit désormais l'orientation (noms EXIF, comme LibVLC), fait tous ses calculs dans l'image affichée et ne convertit que le recadrage final vers l'image enregistrée. La miniature de la mini-carte est redressée si LibVLC la fournit couchée. Le journal des performances indique l'orientation lue : `Perf moteur : image 1280x720, pixels 1:1, orientation RightTop`.
 

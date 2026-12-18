@@ -91,12 +91,20 @@ internal sealed class UpdateService(IAppLogger logger, string currentVersion)
                 await using var file = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
                 var buffer = new byte[1 << 16];
                 long done = 0;
+                var shown = -1;
                 int read;
                 while ((read = await source.ReadAsync(buffer, cancellation).ConfigureAwait(false)) > 0)
                 {
                     await file.WriteAsync(buffer.AsMemory(0, read), cancellation).ConfigureAwait(false);
                     done += read;
-                    progress.Report(release.InstallerSize > 0 ? Math.Min(1, (double)done / release.InstallerSize) : 0);
+
+                    // Un avis par point de pourcentage seulement : un par bloc lu (des milliers) saturerait l'interface.
+                    var percent = release.InstallerSize > 0 ? (int)Math.Min(100, done * 100 / release.InstallerSize) : 0;
+                    if (percent != shown)
+                    {
+                        shown = percent;
+                        progress.Report(percent / 100.0);
+                    }
                 }
             }
 

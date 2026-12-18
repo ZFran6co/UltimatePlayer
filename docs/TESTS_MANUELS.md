@@ -4,6 +4,40 @@
 
 Pour les mesures de temps : activer **Réglages, Diagnostic, Journal de performance**. Chaque ouverture écrit alors une ligne `Perf ouverture → première image : … ms` dans le journal.
 
+## Version 0.5 (moteur mpv, mises à jour)
+
+La v0.5 change de moteur de lecture : mpv remplace LibVLC, qui reste en secours. Ces tests sont prioritaires ; ceux des versions précédentes restent valables.
+
+**Test 16 — Retour de x2 à x1 : le son continue** (casque, un clip avec de la parole et un avec de la musique)
+- [ ] Maintenir le clic (x2) 1 s, relâcher ; puis 5 s, relâcher ; recommencer une dizaine de fois, vite et lentement.
+- [ ] Au relâchement, le son continue sans silence. Un très court instant (environ 0,1 à 0,2 s) peut encore être à l'ancienne vitesse : c'est le tampon de la carte son, pas une coupure.
+- [ ] Image et son restent synchronisés (lèvres, coups de musique), sans retour en arrière ni image répétée.
+
+**Test 17 — Pause près de la fin d'un clip**
+- [ ] Mettre en pause quand il reste environ 5 s, 2 s, 1 s, puis une demi-seconde : le son s'arrête au même instant que l'image.
+- [ ] Attendre quelques secondes, relancer : le son reprend exactement où il s'était arrêté, sans silence, et le clip se termine normalement.
+- [ ] Même chose après un passage en x2, et sur plusieurs types de fichiers (ShadowPlay, téléphone, MKV…).
+- [ ] Une fois le clip terminé, cliquer dans la barre de progression : la lecture reprend à l'endroit cliqué, pas au début.
+
+**Test 18 — Zoom (comme sur un stream Discord)**
+- [ ] Réglages → Décodage sur **Auto (matériel)** (là où la v0.4 échouait chez vous) : zoomer à 125, 150, 200, 300 % et plus sur une vidéo 16:9, une 21:9 ou 4:3, une verticale et une vidéo de téléphone.
+- [ ] Déplacer l'image dans toutes les directions jusqu'aux quatre coins : elle suit la souris, sans saut, sans bande noire parasite, sans déformation ; elle s'arrête net aux bords.
+- [ ] La mini-carte suit en direct ; la faire glisser déplace la vue.
+- [ ] Revenir de 200 % à 100 % : l'image retrouve exactement son cadrage d'origine. Changer de clip : 100 %.
+
+**Test 19 — Mises à jour**
+- [ ] Engrenage → Tous les réglages → tout en bas, sous « À propos » : la section « Mises à jour » et le bouton « Vérifier les mises à jour ».
+- [ ] Avec la dernière version installée : « Ultimate Player est déjà à jour ».
+- [ ] Quand une version plus récente sera publiée : « Mettre à jour maintenant » télécharge, vérifie, ferme l'application, installe et la relance ; les réglages sont conservés et un message confirme la mise à jour.
+
+**Test 20 — Premier démarrage**
+- [ ] Après un redémarrage du PC, double-cliquer sur une vidéo dans l'Explorateur : elle démarre seule, image et son.
+- [ ] Si elle ne démarre pas, un message « La lecture ne démarre pas » apparaît au bout de 15 s au lieu d'un écran noir : envoyer alors le journal (`%LOCALAPPDATA%\UltimatePlayer\logs\UltimatePlayer.log`, avec le journal de performance activé).
+
+**Test 21 — Compatibilité du nouveau moteur**
+- [ ] Rejouer des clips ShadowPlay, de téléphone et les fichiers qui posaient problème : ils se lisent comme avant ou mieux.
+- [ ] Si un fichier ne se lit plus avec mpv : Réglages → Décodage → Moteur de lecture → LibVLC, relancer, réessayer, et signaler le fichier.
+
 ## Version 0.4 (zoom, barre de commandes, image par image, fenêtre)
 
 **Test 12 — Zoom sur des vidéos variées**
