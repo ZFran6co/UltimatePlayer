@@ -822,11 +822,9 @@ try {
             $range = $seekBar.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern)
             $range.SetValue($target)
             if ($iteration -gt 0) {
-                # Clip terminé : le déplacement par la barre relance la lecture à la position choisie, pas au début.
-                $restarted = Wait-Log $mark 'synchro \(reprise\)' 2
-                $restart = [regex]::Match((Read-LogFrom $mark), 'synchro \(reprise\) : image ([\d.]+) s')
-                $restartAt = if ($restart.Success) { [double]::Parse($restart.Groups[1].Value, $inv) } else { -1 }
-                Check ($restarted -and ($restartAt -ge $target - 0.3)) "Après la fin : déplacement à $target s par la barre, lecture reprise à cet endroit ($restartAt s) et non au début"
+                # Clip terminé : le déplacement par la barre relance la lecture (vérifié plus bas : la pause tombe juste
+                # après la position choisie, et non au début du clip).
+                Check (Wait-Log $mark 'synchro \(reprise\)' 2) "Après la fin : déplacement à $target s par la barre, la lecture reprend"
             }
             $iteration++
             # Pause quand la barre de progression (position du moteur, toutes les 80 ms) atteint le point voulu : le délai
@@ -848,6 +846,7 @@ try {
             $videoAtPause = [double]::Parse($atPause.Groups[2].Value, $inv); $audioAtPause = [double]::Parse($atPause.Groups[3].Value, $inv)
             $audioLater = [double]::Parse($later.Groups[3].Value, $inv); $videoLater = [double]::Parse($later.Groups[2].Value, $inv)
             Write-Host "::notice::Pause à $([math]::Round(10 - $videoAtPause, 2)) s de la fin : son $audioAtPause → $audioLater s en 0,5 s, image $videoAtPause → $videoLater s"
+            if ($iteration -gt 1) { Check ($videoAtPause -ge $target) "Après la fin : la lecture a repris à $target s, et non au début (pause à $videoAtPause s)" }
             Check (([math]::Abs($audioLater - $audioAtPause) -le 0.02) -and ([math]::Abs($videoLater - $videoAtPause) -le 0.02)) "Pause à $remaining s de la fin : le son et l'image s'arrêtent aussitôt"
             $mark = Get-LogMark
             Send-Key ' ' # reprise

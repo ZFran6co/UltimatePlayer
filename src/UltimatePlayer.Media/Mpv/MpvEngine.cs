@@ -213,6 +213,14 @@ public sealed class MpvEngine : IMediaEngine
                 // Son : WASAPI ; « null » en dernier recours (aucun périphérique) garde l'horloge audio et la synchronisation.
                 ("ao", "wasapi,null"),
                 ("audio-pitch-correction", "yes"),
+
+                // Pas d'enchaînement « sans blanc » entre fichiers audio (inutile ici : chaque clip est chargé à part).
+                // Activé (valeur par défaut « weak »), mpv considère le son fini dès qu'il a tout confié à la carte son,
+                // environ 0,2 à 0,4 s avant la fin réelle ; une pause dans ce dernier instant laisse alors jouer ce reste
+                // jusqu'au bout avant de s'appliquer (player/playloop.c, audio/out/buffer.c : ao_set_paused → ao_drain),
+                // et la reprise est muette. Désactivé, la fin du son n'est déclarée qu'une fois réellement jouée, et la
+                // pause l'arrête aussitôt. Contrepartie : la sortie son est rouverte à chaque fichier.
+                ("gapless-audio", "no"),
                 ("hwdec", "auto-safe"),
                 ("hr-seek", "yes"),
             })
